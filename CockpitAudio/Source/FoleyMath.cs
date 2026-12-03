@@ -18,7 +18,7 @@ namespace BoscaliSummer.Modules.Immersion.Domain
 
     /// <summary>
     /// Harness creak trigger: fires when the load has moved 1.5 G since the last time, once it is a real load
-    /// (3 G or more on either side), at most every 1.2 s.
+    /// (4 G or more on either side), at most every 3 s so it reads as an occasional creak, not a crackle.
     /// </summary>
     internal struct StrainCreak
     {
@@ -28,10 +28,10 @@ namespace BoscaliSummer.Modules.Immersion.Domain
         {
             cooldown -= dt;
             if (!(Math.Abs(g - level) >= 1.5f)) return false; // also false for NaN
-            bool loaded = Math.Max(g, level) >= 3f;
+            bool loaded = Math.Max(g, level) >= 4f;
             level = g;
             if (!loaded || cooldown > 0f) return false;
-            cooldown = 1.2f;
+            cooldown = 3f;
             return true;
         }
     }

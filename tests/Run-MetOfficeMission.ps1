@@ -1,4 +1,4 @@
-param([string]$GameDir='C:\Program Files (x86)\Steam\steamapps\common\Nuclear Option', [switch]$LaunchOnly, [switch]$IncludeNoAtmo, [switch]$IncludeLegacyNoAtmo, [switch]$IncludeDoorman, [switch]$IncludeConfigManager, [switch]$IncludeOtherMfdMods, [switch]$OmitStartup, [switch]$DisableUnifiedOnBoot, [ValidateRange(800,3840)][int]$Width=1920, [ValidateRange(600,2160)][int]$Height=1080)
+param([string]$GameDir='C:\Program Files (x86)\Steam\steamapps\common\Nuclear Option', [switch]$LaunchOnly, [switch]$IncludeNoAtmo, [switch]$IncludeShaderNV, [switch]$IncludeLegacyNoAtmo, [switch]$IncludeDoorman, [switch]$IncludeConfigManager, [switch]$IncludeOtherMfdMods, [switch]$OmitStartup, [switch]$DisableUnifiedOnBoot, [ValidateRange(800,3840)][int]$Width=1920, [ValidateRange(600,2160)][int]$Height=1080)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $candidate=Split-Path -Parent $PSScriptRoot
@@ -80,6 +80,15 @@ if($IncludeConfigManager) {
     Set-Content -LiteralPath (Join-Path $bep 'config\com.bepis.bepinex.configurationmanager.cfg') -Value $config -Encoding UTF8
     Set-Content -LiteralPath (Join-Path $plugins 'Probe\configuration-manager.txt') -Value 'Configuration Manager 19.1 - F1 defaults' -Encoding ASCII
 }
+if($IncludeShaderNV) {
+    # Separately downloaded MIT add-on, verified against the GitHub release digest. Never redistributed by the pack.
+    $snv=Join-Path $project 'ShaderNightVision113\ShaderNightVision-v1.1.3.dll'
+    if((Hash $snv) -ne 'BA638D50CF796F2A1E14C22154E1575A34F4F11DC3055F7CEAE2BC13E728A17F') { throw 'Unexpected ShaderNightVision 1.1.3 DLL' }
+    $dest=Join-Path $plugins 'ShaderNightVision'; New-Item -ItemType Directory -Path $dest -Force | Out-Null
+    Copy-Item -LiteralPath $snv -Destination (Join-Path $dest 'ShaderNightVision.dll')
+    $hashes['plugins/ShaderNightVision/ShaderNightVision.dll']=Hash (Join-Path $dest 'ShaderNightVision.dll')
+    Set-Content -LiteralPath (Join-Path $plugins 'Probe\shader-nv.txt') -Value 'ShaderNightVision 1.1.3 release DLL' -Encoding ASCII
+}
 if($IncludeNoAtmo -or $IncludeLegacyNoAtmo) {
     $legacy='D:\NuclearOption-Codex-evidence\NoAtmoFX-test-only\BepInEx\plugins\NoAtmoFX'
     $dest=Join-Path $plugins 'NoAtmoFX'; New-Item -ItemType Directory -Path $dest -Force | Out-Null
@@ -104,7 +113,9 @@ if($IncludeOtherMfdMods) {
     }
     Set-Content -LiteralPath (Join-Path $plugins 'Probe\other-mfd-mods.txt') -Value 'enabled' -Encoding ASCII
 }
-$fixture=Join-Path $project 'evidence\cockpitfeel-mission-20261101T211021923Z\BepInEx\plugins\Probe\input-mission.json'
+# Offline mission fixture used by all earlier runs (identical bytes across retained evidence).
+$fixture=Join-Path $PSScriptRoot 'fixtures\input-mission.json'
+if((Hash $fixture) -ne 'ABE427CA225BFFF64A4C934AB6D9A7CB73E4B8458C1521BA943F8769AB09B6D1') { throw 'Mission fixture changed.' }
 Copy-Item -LiteralPath $fixture -Destination (Join-Path $plugins 'Probe\input-mission.json')
 $profileBefore=ProfileFiles
 $profileBackup=Join-Path $root 'player-data-backup'

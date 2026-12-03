@@ -21,12 +21,26 @@ namespace BoscaliClientExperimental.Immersion
 
         private void InitializeCompact(ConfigFile config)
         {
-            compactSetting = config.Bind("Lighting", "Compact street lighting", true,
-                "Smaller street-light pools and lamp glows, shorter light reach, and pools drawn before transparent clouds. Applies per camera; existing Better Night settings are preserved.");
-            poolRadiusSetting = config.Bind("Lighting", "Street pool radius", 35f,
-                new ConfigDescription("Maximum ground-light radius in metres while compact street lighting is enabled.", new AcceptableValueRange<float>(15f, 60f)));
+            compactSetting = config.Bind("Lighting", "Compact street lighting", false,
+                "Smaller street-light pools (at most " + CompactMaxRadius + " m) and lamp glows, shorter light reach, and pools drawn before transparent clouds. Applies per camera; existing Better Night settings are preserved.");
+            // 35 m matches 0.8.7's default pools. Every lamp draws a screen-space quad of this radius,
+            // so Better Night's 250 m pools overlap dozens deep in a city and cost far more GPU time.
+            poolRadiusSetting = config.Bind("Lighting", "Street pool radius", DefaultPoolRadius,
+                new ConfigDescription("Maximum ground-light radius in metres. Larger pools cost more GPU time in towns; " + MaxPoolRadius + " m is Better Night's original size. Better Night's own Ground Range applies when smaller; compact lighting also limits pools to " + CompactMaxRadius + " m.", new AcceptableValueRange<float>(15f, MaxPoolRadius)));
             poolBrightnessSetting = config.Bind("Lighting", "Street pool brightness", 1f,
-                new ConfigDescription("Ground-light brightness multiplier while compact street lighting is enabled. Zero removes the added ground-light pass.", new AcceptableValueRange<float>(0f, 2f)));
+                new ConfigDescription("Ground-light brightness multiplier. Zero removes the added ground-light pass.", new AcceptableValueRange<float>(0f, 2f)));
+        }
+
+        internal const float MaxPoolRadius = 250f, CompactMaxRadius = 60f, DefaultPoolRadius = 35f;
+
+        // The pool sliders apply with or without compact lighting. At their defaults they change nothing.
+        private bool PoolsAdjusted => (poolRadiusSetting != null && poolRadiusSetting.Value < MaxPoolRadius - .01f) ||
+            (poolBrightnessSetting != null && Mathf.Abs(poolBrightnessSetting.Value - 1f) > .001f);
+
+        internal static float PoolRadius(float nativeRadius, float slider, bool compact)
+        {
+            float radius = Mathf.Min(nativeRadius, Mathf.Clamp(slider, 15f, MaxPoolRadius));
+            return compact ? Mathf.Min(radius, CompactMaxRadius) : radius;
         }
 
         internal static float CompactGroundFade(float heightAboveSurface)
@@ -91,25 +105,26 @@ namespace BoscaliClientExperimental.Immersion
                 s.yellow.SetFloat(SizeId, compact ? Mathf.Min(yellow.yellowSize, .65f) : yellow.yellowSize);
                 if (compact) SetRange(s.yellow, Mathf.Min(yellow.yellowRange * rangeScale, 8000f), 1f);
             }
-            float brightness = compact ? Mathf.Clamp(poolBrightnessSetting?.Value ?? 1f, 0f, 2f) : 1f;
+            float brightness = Mathf.Clamp(poolBrightnessSetting?.Value ?? 1f, 0f, 2f);
             if (s.ground != null)
             {
-                float radius = compact ? Mathf.Min(ground.poolRadius, Mathf.Clamp(poolRadiusSetting?.Value ?? 35f, 15f, 60f)) : ground.poolRadius;
+                float radius = PoolRadius(ground.poolRadius, poolRadiusSetting?.Value ?? MaxPoolRadius, compact);
                 s.ground.SetFloat(PoolRadiusId, radius);
-                s.ground.SetFloat(PoolFalloffId, compact ? CompactFalloff(radius, ground.poolRadius, ground.poolFalloff) : ground.poolFalloff);
+                s.ground.SetFloat(PoolFalloffId, radius < ground.poolRadius - .001f ? CompactFalloff(radius, ground.poolRadius, ground.poolFalloff) : ground.poolFalloff);
                 s.ground.SetFloat(IntensityId, (compact ? Mathf.Min(ground.intensity, 1.5f) : ground.intensity) * groundFade * brightness);
                 s.ground.SetFloat(WarmId, (compact ? Mathf.Min(ground.warm, 2f) : ground.warm) * groundFade * brightness);
                 if (compact) SetRange(s.ground, Mathf.Min(ground.groundRange * rangeScale, 1200f), 1f);
             }
             // A fully faded pool should not enqueue two full-screen colour targets.
             if (s.hasGroundActive)
-                groundActiveField.SetValue(null, basis.groundActive && (!compact || groundFade * brightness > .0001f));
+                groundActiveField.SetValue(null, basis.groundActive && groundFade * brightness > .0001f);
             // Opaque scene depth cannot describe transparent clouds. Composite ground
             // lighting first, so later transparency can cover it instead of being relit.
             if (s.pass != null)
                 s.pass.renderPassEvent = compact ? RenderPassEvent.BeforeRenderingTransparents :
                     (s.pass == basis.pass ? basis.passEvent : s.passEvent);
-            if (s.orb == null) ApplyFallback(s, basis, compact, orbFade, rangeScale);
+            // The fallback rewrites every visible lamp per camera; skip it when lamp glows are unchanged.
+            if (s.orb == null && (compact || orbFade < .9999f || rangeScale < .9999f)) ApplyFallback(s, basis, compact, orbFade, rangeScale);
         }
 
         private void ApplyFallback(Snapshot s, Snapshot basis, bool compact, float fade, float rangeScale)

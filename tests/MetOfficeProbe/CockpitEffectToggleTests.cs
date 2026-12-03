@@ -39,8 +39,9 @@ public sealed partial class MetDriver
             foreach (string key in feelChildren)
                 Need((bool)Setting<bool>(feel.Config, "Cockpit Feel", key).DefaultValue, "new motion child preserves prior default: " + key);
             string[] audioChildren = { "Breathing cycles", "G strain", "G suit hiss", "Heartbeat", "Recovery gasps", "Structural creaks", "Harness strain", "Impact foley", "Gear lever", "Canopy closing" };
+            // 0.8.8: harness strain starts off after tester feedback; the others keep their defaults.
             foreach (string key in audioChildren)
-                Need((bool)Setting<bool>(audio.Config, "Cockpit Audio", key).DefaultValue, "new audio child preserves prior default: " + key);
+                Need((bool)Setting<bool>(audio.Config, "Cockpit Audio", key).DefaultValue == (key != "Harness strain"), "audio child default: " + key);
             foreach (string key in new[] { "Pull up warning", "Terrain warning", "Over G warning", "Bingo warning" })
                 Need((bool)Setting<bool>(core.Config, "Audio", key).DefaultValue, "new warning child preserves prior default: " + key);
             Need(!(bool)Setting<bool>(core.Config, "Audio", "Cockpit voice warnings").DefaultValue, "cockpit voice warning master still defaults off");
@@ -189,6 +190,9 @@ public sealed partial class MetDriver
         object foley = Activator.CreateInstance(foleyType, true);
         Call(foley, "Initialize", host);
         var impact = (AudioSource)Field(foley, "source"); var harness = (AudioSource)Field(foley, "harness");
+        var muffle = harness.GetComponent<AudioLowPassFilter>();
+        Need(muffle != null && Mathf.Abs(muffle.cutoffFrequency - 1100f) < 1f && harness.gameObject != impact.gameObject && impact.GetComponent<AudioLowPassFilter>() == null,
+            "harness creak has its own 1.1 kHz low-pass; impact sounds unfiltered");
         foreach (var source in new[] { impact, harness }) { source.clip = silent; source.loop = true; source.volume = 0f; source.Play(); }
         Call(foley, "SetFeatures", true, false);
         Need(!impact.isPlaying && harness.isPlaying, "impact disable preserves playing harness voice");

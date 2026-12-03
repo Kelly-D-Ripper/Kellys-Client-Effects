@@ -29,13 +29,16 @@ namespace BoscaliSummer.Modules.Weather.Presentation
                 classButtons[i].SingleLine();
                 classButtons[i].Help = MetCatalog.ClassHelp;
             }
-            var names = f.Add(new MetControlGrid(f.Content, new[] { new AvControl.Spec("SIMPLE NAMES: ON", ToggleSimpleNames) }, 1, MetOfficeLayout.Row));
+            var names = f.Add(new MetControlGrid(f.Content, new[] { new AvControl.Spec(SimpleNamesLabel(true), ToggleSimpleNames) }, 1, MetOfficeLayout.Row));
             simpleNamesButton = names.Controls[0];
             simpleNamesButton.SingleLine();
             simpleNamesButton.Help = "Switch between everyday descriptions and meteorological preset names. Weather itself is unchanged.";
             gallery = f.Add(new MetSkyGallery(f.Content, s => Press(MetControl.Pin, s), Spec(MetControl.Auto, "AUTO\nMISSION WEATHER", AvIcon.Refresh)));
             Reg(MetControl.Auto, gallery.Auto);
         }
+
+        // A checkbox row like the FX page toggles; the latched state also shows it is on.
+        internal static string SimpleNamesLabel(bool on) => (on ? "[ X ]" : "[   ]") + "  SIMPLE NAMES";
 
         private void ToggleSimpleNames()
         {
@@ -87,7 +90,7 @@ namespace BoscaliSummer.Modules.Weather.Presentation
             bool simple = BoscaliUnifiedWeather.WeatherPlugin.SimpleNames?.Value ?? true;
             for (int i = 0; i < classButtons.Length; i++) { classButtons[i].Label = simple ? SimpleClasses[i] : MetCatalog.ClassWords[i]; classButtons[i].Latched = (int)picker.Class == i; }
             MetState pin = MetOfficeRules.State(MetControl.Pin, model);
-            simpleNamesButton.Label = simple ? "SIMPLE NAMES: ON" : "SIMPLE NAMES: OFF";
+            simpleNamesButton.Label = SimpleNamesLabel(simple);
             simpleNamesButton.Latched = simple;
             gallery.Show(picker.Class, model.PinnedSky, model.Captured ? model.SkyNumber - 1 : -1, pin.Enabled, MetOfficeRules.Tip(MetControl.Pin, model), simple);
             control[(int)MetControl.Auto].Latched = model.Captured && model.PinnedSky < 0 && !model.Forced;

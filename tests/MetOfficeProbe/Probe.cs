@@ -714,6 +714,8 @@ public sealed partial class MetDriver : MonoBehaviour
             var weather=Chainloader.PluginInfos["aaron.boscali.weather-unified"].Instance;
             assembly=weather.GetType().Assembly;
             await TestConfigurationManagerMenus();
+            TestFeedbackDefaults();
+            TestF1Family();
             TestPureContracts();
             TestVoiceWarningSwitch();
             TestCoreLifeboatFixtures();
@@ -732,9 +734,16 @@ public sealed partial class MetDriver : MonoBehaviour
             TestKropAudioRefinements();
             TestKropCameraChoice();
             TestKropPropagation();
+            ForceEnhancedNightVision(out var nvgStyleBefore);
             await TestKropNightVision();
+            await TestNightVisionStyle(nvgStyleBefore);
             TestKropVisualRefinements();
             await TestLighting();
+            TestStreetLightBudget();
+            TestSunGlareAirframe();
+            TestHudCanvasDiagnostics();
+            TestUnitRegistryDiscovery();
+            await ProfilePack("cockpit tod="+LevelInfo.i.timeOfDay.ToString("0.0"),5000);
             Type mt=assembly.GetType("BoscaliSummer.Modules.Weather.Runtime.WeatherManager",true);
             manager=mt.GetProperty("Live",F).GetValue(null,null);
             await Until(()=>(bool)Prop(manager,"IsCaptured"),30,"weather environment captured");
@@ -763,7 +772,7 @@ public sealed partial class MetDriver : MonoBehaviour
             var categories=(UnityEngine.UI.Button[])Field(effects,"categories");
             var effectsType=effects.GetType();var allItems=(System.Collections.IEnumerable)effectsType.GetField("Items",F).GetValue(null);
             var find=effectsType.GetMethod("Find",F);int itemCount=0,unavailable=0;
-            foreach(var item in allItems){itemCount++;if((int)Field(item,"category")==7 && (!File.Exists(Path.Combine(dir,"noatmo.txt")) || (string)Field(item,"kind")=="Feature" || (string)Field(item,"kind")=="Preset"))continue;if(find.Invoke(null,new[]{item})==null){unavailable++;Note("INFO unavailable setting "+Field(item,"id")+"/"+Field(item,"section")+"/"+Field(item,"key"));}}
+            foreach(var item in allItems){itemCount++;if((int)Field(item,"category")==7 && (!File.Exists(Path.Combine(dir,"noatmo.txt")) || (string)Field(item,"kind")=="Feature" || (string)Field(item,"kind")=="Preset"))continue;if((string)Field(item,"id")=="byt0rpilot.ShaderNightVision" && !File.Exists(Path.Combine(dir,"shader-nv.txt")))continue;if(find.Invoke(null,new[]{item})==null){unavailable++;Note("INFO unavailable setting "+Field(item,"id")+"/"+Field(item,"section")+"/"+Field(item,"key"));}}
             Need(itemCount>=85,"all original effects controls imported into MFD");
             Need(unavailable==0,"each MFD control resolves its loaded setting");
             TestSettingsCacheCoverage();
@@ -996,11 +1005,14 @@ public sealed partial class MetDriver : MonoBehaviour
             controlType=assembly.GetType("BoscaliSummer.Modules.Weather.Domain.MetControl",true);
             TestSimpleNames();
             TestTime();
+            { object tod=Field(manager,"TimeOfDayControl"); Need((bool)Call(tod,"Set",23f),"night selected for street-light profile"); await UniTask.Delay(1500,ignoreTimeScale:true); await ProfilePack("night tod=23",5000); Need((bool)Call(tod,"Set",12f),"noon restored after night profile"); }
             await UniTask.Delay(500,ignoreTimeScale:true);
             TestUiBounds();
             Capture("met-office.png",true);
             Call(console,"Close");
             TestRainAltitude();
+            await TestCanopyRainHud();
+            InventoryCanopyGlass();
             TestWeatherSkyFeatureToggles();
             TestWeatherSunAndRainFeatureToggles(weather.Config);
             await TestStorm(weather.Config);

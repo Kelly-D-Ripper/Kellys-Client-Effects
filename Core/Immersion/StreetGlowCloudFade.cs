@@ -26,16 +26,21 @@ namespace BoscaliClientExperimental.Immersion
         private readonly Dictionary<int, HeightSample> heights = new Dictionary<int, HeightSample>();
         private float nextHeightCleanup;
 
-        internal static void Install(Plugin plugin)
+        internal static void Install(Plugin plugin, HarmonyLib.Harmony harmony)
         {
             var value = plugin.Config.Bind("Lighting", "Reduce street glow above clouds", true,
                 "Fade Better Night street glow when a camera is above substantial cloud. This is an approximate whole-view fade.");
-            var altitude = plugin.Config.Bind("Lighting", "Reduce street glow at altitude", true,
+            var altitude = plugin.Config.Bind("Lighting", "Reduce street glow at altitude", false,
                 "Fade Better Night street glow as the camera climbs above nearby ground or sea, independently of cloud cover. Client-local; applies now.");
             var effect = Plugin.EffectsHost.AddComponent<StreetGlowCloudFade>();
             effect.Initialize(value, altitude);
             effect.InitializeCompact(plugin.Config);
+            StreetLightBudget.Bind(plugin.Config, BepInEx.Logging.Logger.CreateLogSource("Unified Effects street lights"));
+            effect.harmony = harmony;
         }
+
+        private HarmonyLib.Harmony harmony;
+        private void Update() => StreetLightBudget.TryInstall(harmony);
 
         private void Initialize(ConfigEntry<bool> setting, ConfigEntry<bool> altitude) { enabledSetting = setting; altitudeSetting = altitude; }
         private void OnEnable()
@@ -126,7 +131,8 @@ namespace BoscaliClientExperimental.Immersion
             bool cloudEnabled = enabledSetting != null && enabledSetting.Value;
             bool altitudeEnabled = altitudeSetting != null && altitudeSetting.Value;
             bool compact = compactSetting != null && compactSetting.Value;
-            if ((!cloudEnabled && !altitudeEnabled && !compact) || camera == null) return;
+            bool pools = PoolsAdjusted;
+            if ((!cloudEnabled && !altitudeEnabled && !compact && !pools) || camera == null) return;
             var level = NetworkSceneSingleton<LevelInfo>.i;
             if (level == null) return;
             float height = altitudeEnabled ? HeightAboveSurface(camera) : 0f;
@@ -151,7 +157,7 @@ namespace BoscaliClientExperimental.Immersion
 
         private void ApplyProfile(Camera camera, float fade, float rangeScale, bool compact, float groundFade)
         {
-            if (!compact && fade >= 0.9999f && rangeScale >= 0.9999f && cameras.Count == 0) return;
+            if (!compact && !PoolsAdjusted && fade >= 0.9999f && rangeScale >= 0.9999f && cameras.Count == 0) return;
             Resolve();
             if (orbField == null || groundField == null) return;
             bool orbActive = orbActiveField != null && (bool)orbActiveField.GetValue(null);

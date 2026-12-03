@@ -15,11 +15,18 @@ namespace BoscaliSummer.Modules.Weather.Presentation
         internal sealed class Item
         {
             internal readonly int category; internal readonly string kind,id,section,key,label; internal readonly float min,max;
+            // NVG style rows: 0 always, 1 Enhanced only, 2 Shader only.
+            internal readonly int style;
             internal readonly ConfigDefinition definition;
-            internal Item(int c,string k,string i,string s,string n,string l,float low=0,float high=0){category=c;kind=k;id=i;section=s;key=n;label=l;min=low;max=high;definition=new ConfigDefinition(s,n);}
+            internal Item(int c,string k,string i,string s,string n,string l,float low=0,float high=0):this(0,c,k,i,s,n,l,low,high){}
+            internal Item(int st,int c,string k,string i,string s,string n,string l,float low=0,float high=0){style=st;category=c;kind=k;id=i;section=s;key=n;label=l;min=low;max=high;definition=new ConfigDefinition(s,n);}
         }
         private const string Boscali="aaron.boscali.unified", Krop="aaron.boscali.krop-unified", Night="aaron.boscali.betternight", Weather="aaron.boscali.weather-unified", Boom="aaron.boscali.missile-unified", CockpitAudio="aaron.boscali.cockpit-audio", CockpitFeel="aaron.boscali.cockpitfeel", Airfield="aaron.boscali.airfield-lighting", NoAtmo="paul.no.clouds";
-        private static readonly string[] Names={"WEATHER","OCEAN","COCKPIT","TRAILS","LIGHTS","SOUND","BATTLEFIELD"};
+        private const string Snv=UnifiedEffects.ControlsCatalog.ShaderNightVisionAccess.Guid;
+        internal const int NvgCategory=8;
+        private static readonly string[] Names={"WEATHER","OCEAN","COCKPIT","TRAILS","LIGHTS","SOUND","BATTLEFIELD","NVG"};
+        // Category 7 is the separate NOAtmoFX cloud page.
+        private static readonly int[] CategoryIds={0,1,2,3,4,5,6,NvgCategory};
         private static readonly Item[] BaseItems={
             new Item(0, "Toggle", Weather, "Weather", "ConsoleKeyOFallback", "O / Ctrl+O weather shortcut (disable if O conflicts)"),
             new Item(0, "Toggle", Weather, "Weather", "Enabled", "Boscali weather system"),
@@ -39,18 +46,6 @@ namespace BoscaliSummer.Modules.Weather.Presentation
             new Item(1, "Toggle", Weather, "Weather", "OceanWavesEnabled", "Ocean waves"),
             new Item(1, "Toggle", Weather, "Weather", "SeaSprayEnabled", "Aircraft sea spray and foam wakes"),
             new Item(1, "Toggle", Krop, "08 Visual refinements", "KROP water wakes", "KROP fast-pass spray (replaces Boscali)"),
-            new Item(2, "Toggle", Krop, "09 Night vision", "Allow game auto NVG on camera change", "Allow game auto-NVG on camera change"),
-            new Item(2, "Toggle", Krop, "09 Night vision", "Phosphor tint", "NVG phosphor tint"),
-            new Item(2, "Phosphor", Krop, "09 Night vision", "Phosphor colour", "NVG phosphor colour", 0f, 2f),
-            new Item(2, "Toggle", Krop, "09 Night vision", "NVG bloom", "NVG bloom"),
-            new Item(2, "Slider", Krop, "09 Night vision", "NVG bloom strength", "NVG bloom strength", 0f, 80f),
-            new Item(2, "Toggle", Krop, "09 Night vision", "NVG grain", "NVG grain and static"),
-            new Item(2, "Slider", Krop, "09 Night vision", "NVG grain strength", "NVG grain strength", 0f, 1f),
-            new Item(2, "Toggle", Krop, "09 Night vision", "NVG sparkles", "NVG bright speckles"),
-            new Item(2, "IntSlider", Krop, "09 Night vision", "NVG speck count", "NVG speckle count", 0f, 100f),
-            new Item(2, "Toggle", Krop, "09 Night vision", "Nuclear NVG speckles", "Extra NVG speckles after nuclear flashes"),
-            new Item(2, "Toggle", Krop, "09 Night vision", "NVG auto gain", "NVG automatic brightness adjustment"),
-            new Item(2, "Toggle", Krop, "09 Night vision", "NVG transition", "NVG raise and lower animation"),
             new Item(2, "Toggle", Boscali, "Immersion", "PilotBodyEnabled", "First-person pilot body"),
             new Item(2, "Toggle", Boscali, "Immersion", "PilotControlMotionEnabled", "Pilot control and G-load motion"),
             new Item(2, "Toggle", Boscali, "Immersion", "KneeboardEnabled", "Pilot kneeboard (requires body)"),
@@ -89,8 +84,11 @@ namespace BoscaliSummer.Modules.Weather.Presentation
             new Item(4, "Toggle", Night, "4. Street Lights", "Poles", "Street-light poles"),
             new Item(4, "EnumChoice", Night, "4. Street Lights", "Light Sources", "Street-light appearance"),
             new Item(4, "Toggle", Boscali, "Lighting", "Compact street lighting", "Compact street lighting"),
-            new Item(4, "Slider", Boscali, "Lighting", "Street pool radius", "Ground light radius (m)", 15f, 60f),
+            new Item(4, "Slider", Boscali, "Lighting", "Street pool radius", "Ground light radius limit (m)", 15f, 250f),
             new Item(4, "Slider", Boscali, "Lighting", "Street pool brightness", "Ground light strength", 0f, 2f),
+            new Item(4, "Toggle", Boscali, "Lighting", "Street light performance budget", "Street-light performance budget"),
+            new Item(4, "Slider", Boscali, "Lighting", "Street glow draw distance km", "Street glow draw distance (km)", 2f, 80f),
+            new Item(4, "IntSlider", Boscali, "Lighting", "Street ground pools", "Nearest lamps lighting the ground", 64f, 8192f),
             new Item(4, "Toggle", Boscali, "Lighting", "Reduce street glow at altitude", "Reduce street glow at altitude"),
             new Item(4, "Toggle", Boscali, "Lighting", "Reduce street glow above clouds", "Reduce street glow above clouds"),
             new Item(4, "Toggle", Airfield, "Airfield lighting", "Enabled", "Airfield and site lighting"),
@@ -161,6 +159,34 @@ namespace BoscaliSummer.Modules.Weather.Presentation
             new Item(6, "Slider", Krop, "08 Visual refinements", "Fuel explosion chance", "Extra fuel explosion chance", 0f, 1f),
             new Item(6, "Slider", Krop, "08 Visual refinements", "Fuel effect lifetime seconds", "Fuel effect lifetime (seconds)", 3f, 45f),
             new Item(6, "Slider", Krop, "08 Visual refinements", "Fuel effect maximum distance m", "Fuel effect range (m)", 250f, 12000f),
+            new Item(0, NvgCategory, "NvgStyle", Krop, "09 Night vision", "NVG style", "NVG style"),
+            new Item(0, NvgCategory, "Toggle", Krop, "09 Night vision", "Allow game auto NVG on camera change", "Allow game auto-NVG on camera change"),
+            new Item(1, NvgCategory, "Toggle", Krop, "09 Night vision", "Phosphor tint", "NVG phosphor tint"),
+            new Item(1, NvgCategory, "Phosphor", Krop, "09 Night vision", "Phosphor colour", "NVG phosphor colour", 0f, 2f),
+            new Item(1, NvgCategory, "Toggle", Krop, "09 Night vision", "NVG bloom", "NVG bloom"),
+            new Item(1, NvgCategory, "Slider", Krop, "09 Night vision", "NVG bloom strength", "NVG bloom strength", 0f, 80f),
+            new Item(1, NvgCategory, "Toggle", Krop, "09 Night vision", "NVG grain", "NVG grain and static"),
+            new Item(1, NvgCategory, "Slider", Krop, "09 Night vision", "NVG grain strength", "NVG grain strength", 0f, 1f),
+            new Item(1, NvgCategory, "Toggle", Krop, "09 Night vision", "NVG sparkles", "NVG bright speckles"),
+            new Item(1, NvgCategory, "IntSlider", Krop, "09 Night vision", "NVG speck count", "NVG speckle count", 0f, 100f),
+            new Item(1, NvgCategory, "Toggle", Krop, "09 Night vision", "Nuclear NVG speckles", "Extra NVG speckles after nuclear flashes"),
+            new Item(1, NvgCategory, "Toggle", Krop, "09 Night vision", "NVG auto gain", "NVG automatic brightness adjustment"),
+            new Item(1, NvgCategory, "Toggle", Krop, "09 Night vision", "NVG transition", "NVG raise and lower animation"),
+            new Item(2, NvgCategory, "EnumChoice", Snv, "profile", "TubeType", "Goggle shape"),
+            new Item(2, NvgCategory, "SnvColour", Snv, "profile", "NvColor", "Phosphor colour"),
+            new Item(2, NvgCategory, "Slider", Snv, "profile", "NvGainMin", "Minimum gain", 1f, 100f),
+            new Item(2, NvgCategory, "Slider", Snv, "profile", "NvGainMax", "Maximum gain", 1f, 100f),
+            new Item(2, NvgCategory, "IntSlider", Snv, "profile", "NvGainPhases", "Gain steps (= and - keys)", 1f, 10f),
+            new Item(2, NvgCategory, "Slider", Snv, "profile", "NvScale", "Goggle size", .5f, 3f),
+            new Item(2, NvgCategory, "Toggle", Snv, "profile", "NoiseEnabled", "Image noise"),
+            new Item(2, NvgCategory, "Slider", Snv, "profile", "NoiseIntensity", "Noise strength", 0f, .1f),
+            new Item(2, NvgCategory, "EnumChoice", Snv, "profile", "NoiseBlending", "Noise blending"),
+            new Item(2, NvgCategory, "Toggle", Snv, "profile", "DistortionEnabled", "Lens distortion"),
+            new Item(2, NvgCategory, "Slider", Snv, "profile", "DistortionStrength", "Distortion strength", 0f, .5f),
+            new Item(2, NvgCategory, "Toggle", Snv, "profile", "NvPixelate", "Pixelation"),
+            new Item(2, NvgCategory, "IntSlider", Snv, "profile", "NvResolution", "Pixelation resolution", 240f, 2160f),
+            new Item(2, NvgCategory, "Toggle", Snv, "global", "fullscreenOnCamSwitch", "Fullscreen NVG outside the cockpit"),
+            new Item(2, NvgCategory, "Toggle", Snv, "global", "aircraftProfiles", "Separate settings per aircraft"),
             new Item(7, "Preset", NoAtmo, "Quality", "Preset", "Quality preset"),
             new Item(7, "Feature", NoAtmo, "", "Clouds", "Volumetric clouds"),
             new Item(7, "Feature", NoAtmo, "", "Shadows", "Cloud shadows"),
@@ -218,7 +244,7 @@ namespace BoscaliSummer.Modules.Weather.Presentation
             return result;
         }
         private readonly List<Item> visible=new List<Item>();
-        private readonly Button[] categories=new Button[7], rows=new Button[9], minus=new Button[9], plus=new Button[9];
+        private readonly Button[] categories=new Button[8], rows=new Button[9], minus=new Button[9], plus=new Button[9];
         private readonly Func<RectTransform,string,float,float,float,float,Action,Button> button;
         private readonly Action<Button,string,bool,bool> label;
         private TMP_Text pageText, hint;
@@ -230,7 +256,7 @@ namespace BoscaliSummer.Modules.Weather.Presentation
         internal EffectsMfdPage(RectTransform root,Func<RectTransform,string,float,float,float,float,Action,Button> make,Action<Button,string,bool,bool> set,Action<TMP_Text> style,bool cloudOnly=false,float availableHeight=560f)
         {
             button=make;label=set;this.cloudOnly=cloudOnly;if(cloudOnly)category=7;
-            if(!cloudOnly)for(int i=0;i<categories.Length;i++){int ix=i;categories[i]=button(root,Names[i],16+(i%4)*112,6+(i/4)*34,108,30,()=>{category=ix;page=0;Refresh();});}
+            if(!cloudOnly)for(int i=0;i<categories.Length;i++){int ix=CategoryIds[i];categories[i]=button(root,Names[i],16+(i%4)*112,6+(i/4)*34,108,30,()=>{category=ix;page=0;Refresh();});}
             float yBase=cloudOnly?36f:112f,footerY=Mathf.Max(yBase+9*20f,availableHeight-40f);
             float rowStep=(footerY-yBase-10f)/PageSize;float rowHeight=Mathf.Max(15f,rowStep-5f);
             hint=AvText.Make(root,"Effects hint",AvTextRole.Micro,cloudOnly?"NOATMOFX CLOUDS  /  ATMOSPHERE":"SELECT A CATEGORY  /  LOCAL CLIENT SETTINGS",TextAlignmentOptions.MidlineLeft);AvLay.Place(hint,16,cloudOnly?6f:80f,448,22);
@@ -263,19 +289,24 @@ namespace BoscaliSummer.Modules.Weather.Presentation
             AvLay.Place((RectTransform)next.transform,349,footerY,115,32);
             AvLay.Place(pageText,134,footerY,210,32);
         }
-        private int Count(){int n=0;foreach(var x in Items)if(x.category==category)n++;return n;}
+        private int Count(){int n=0;bool shader=ShaderStyle();foreach(var x in Items)if(x.category==category && StyleVisible(x,shader))n++;return n;}
+        private static readonly Item StyleItem=Array.Find(BaseItems,x=>x.kind=="NvgStyle");
+        internal static bool ShaderStyle()=>UnifiedEffects.ControlsCatalog.ShaderNightVisionAccess.ShaderSelected(Find(StyleItem));
+        internal static bool StyleVisible(Item item,bool shader)=>item.style==0 || (item.style==2)==shader;
         private static ConfigEntryBase Find(Item item)
         {
+            if(item.id==Snv)return item.section=="global"?UnifiedEffects.ControlsCatalog.ShaderNightVisionAccess.Global(item.key):UnifiedEffects.ControlsCatalog.ShaderNightVisionAccess.Profile(item.key);
             var cfg=EffectsSettingsCache.Get(item.id);if(cfg==null)return null;
             return cfg.ContainsKey(item.definition)?cfg[item.definition]:null;
         }
         internal void Refresh()
         {
             if(cloudOnly)hint.text=CloudModeCoordinator.Live?.HostOwnsWeather==true?"HOST WEATHER / LOCAL CHANGES THIS SESSION":CloudModeCoordinator.Live?.SessionOnly==true?"MULTIPLAYER / LOCAL CHANGES THIS SESSION":"NOATMOFX CLOUDS / ATMOSPHERE";
-            else hint.text=category==5?"TRAVEL TIME IS OPTIONAL / KROP MASTER REQUIRED":category==2?"NVG: NORMAL KEY / OPTIONAL EFFECTS START OFF":category==1?"KROP: FIXED-WING / AIR WAKE REQUIRED":"SELECT A CATEGORY / LOCAL CLIENT SETTINGS";
-            visible.Clear();foreach(var x in Items)if(x.category==category)visible.Add(x);
+            else hint.text=category==NvgCategory?NvgHint():category==5?"TRAVEL TIME IS OPTIONAL / KROP MASTER REQUIRED":category==2?"COCKPIT: PILOT, MOTION, GLARE AND SOUND":category==1?"KROP: FIXED-WING / AIR WAKE REQUIRED":"SELECT A CATEGORY / LOCAL CLIENT SETTINGS";
+            bool shader=ShaderStyle();
+            visible.Clear();foreach(var x in Items)if(x.category==category && StyleVisible(x,shader))visible.Add(x);
             int pages=Math.Max(1,(visible.Count+PageSize-1)/PageSize);page=Mathf.Clamp(page,0,pages-1);
-            for(int i=0;i<categories.Length;i++) label(categories[i],Names[i],i==category,true);
+            for(int i=0;i<categories.Length;i++) label(categories[i],Names[i],CategoryIds[i]==category,true);
             for(int i=0;i<PageSize;i++)
             {
                 int ix=page*PageSize+i;bool exists=ix<visible.Count;
@@ -296,6 +327,8 @@ namespace BoscaliSummer.Modules.Weather.Presentation
                 else if(usable && item.kind=="Front" && entry.BoxedValue is int front)value=front>=0 && front<=3?new[]{"NONE","COLD","WARM","AUTO"}[front]:"--";
                 else if(usable && item.kind=="Downscale" && entry.BoxedValue is int down)value=down.ToString()+"X";
                 else if(usable && item.kind=="EnumChoice")value=entry.BoxedValue?.ToString()??"--";
+                else if(usable && item.kind=="NvgStyle")value=UnifiedEffects.ControlsCatalog.ShaderNightVisionAccess.StyleLabel(entry);
+                else if(usable && item.kind=="SnvColour" && entry.BoxedValue is Color tint)value=UnifiedEffects.ControlsCatalog.ShaderNightVisionAccess.PhosphorName(tint);
                 bool selected=usable && (feature ? api.Feature(item.key) : item.kind=="Toggle" && entry.BoxedValue is bool v && v);
                 label(rows[i],value+"   "+item.label,selected,usable);
                 bool adjustable=item.kind!="Toggle" && !feature;
@@ -308,6 +341,11 @@ namespace BoscaliSummer.Modules.Weather.Presentation
             }
             label(previous,"< PREV",false,page>0);label(next,"NEXT >",false,page+1<pages);
             pageText.text=(page+1)+" / "+pages;
+        }
+        private static string NvgHint()
+        {
+            if(!ShaderStyle())return UnifiedEffects.ControlsCatalog.ShaderNightVisionAccess.Installed?"ENHANCED NVG / SHADERNIGHTVISION PAUSED":"ENHANCED NVG / OPTIONAL EFFECTS START OFF";
+            return "SHADER NVG "+UnifiedEffects.ControlsCatalog.ShaderNightVisionAccess.Version+(UnifiedEffects.ControlsCatalog.ShaderNightVisionAccess.AircraftProfiles?" / THIS AIRCRAFT'S PROFILE":" / KROP NVG EFFECTS PAUSED");
         }
         private void Change(int row,int direction)
         {
@@ -330,6 +368,9 @@ namespace BoscaliSummer.Modules.Weather.Presentation
             else if(item.kind=="Phosphor" && direction!=0 && entry.BoxedValue is int colour)entry.BoxedValue=(Mathf.Clamp(colour,0,2)+direction+3)%3;
             else if(item.kind=="Front" && direction!=0 && entry.BoxedValue is int front)entry.BoxedValue=(front+direction+4)%4;
             else if(item.kind=="Downscale" && direction!=0 && entry.BoxedValue is int down){int[] values={1,2,3,4};int current=Array.IndexOf(values,down);entry.BoxedValue=values[(Mathf.Max(0,current)+direction+values.Length)%values.Length];}
+            else if(item.kind=="NvgStyle" && entry.SettingType.IsEnum)
+            {var values=Enum.GetValues(entry.SettingType);int index=Array.IndexOf(values,entry.BoxedValue);int step=direction==0?1:direction;entry.BoxedValue=values.GetValue((index+step+values.Length)%values.Length);page=0;}
+            else if(item.kind=="SnvColour" && entry.BoxedValue is Color tint)entry.BoxedValue=UnifiedEffects.ControlsCatalog.ShaderNightVisionAccess.NextPhosphor(tint,direction==0?1:direction);
             else if(item.kind=="EnumChoice" && direction!=0 && entry.SettingType.IsEnum)
             {var values=Enum.GetValues(entry.SettingType);int index=Array.IndexOf(values,entry.BoxedValue);entry.BoxedValue=values.GetValue((index+direction+values.Length)%values.Length);}
             } finally {if(temporary)config.SaveOnConfigSet=save;}

@@ -1,3 +1,4 @@
+using System;
 
 namespace BoscaliSummer.Modules.Weather.Domain
 {
@@ -9,8 +10,19 @@ namespace BoscaliSummer.Modules.Weather.Domain
     /// </summary>
     internal static class CanopyScoring
     {
+        // Every stock canopy, windscreen and door pane is at least 1.2 m across. A HUD combiner,
+        // gunsight or instrument glass is far smaller and sits inside the canopy, out of the rain.
+        public const float MinPaneDiameter = 0.6f;
+
         public static bool PlausibleBounds(float eyeDistance, float diameter) =>
-            eyeDistance >= 0f && eyeDistance <= 4f && diameter >= 0.08f && diameter <= 32f;
+            eyeDistance >= 0f && eyeDistance <= 4f && diameter >= MinPaneDiameter && diameter <= 32f;
+
+        /// <summary>An outer canopy and its inner shell cover the same pane: rain belongs on one of them only.</summary>
+        public static bool SamePane(float centreDistance, float diameterA, float diameterB)
+        {
+            float larger = Math.Max(diameterA, diameterB);
+            return larger > 0f && centreDistance <= 0.06f * larger && Math.Abs(diameterA - diameterB) <= 0.06f * larger;
+        }
 
         public static int ScoreSurface(string obj, string mat, string shader, bool transparent,
             float eyeDistance, float diameter)
@@ -42,8 +54,8 @@ namespace BoscaliSummer.Modules.Weather.Domain
             string shd = (shaderName ?? string.Empty).ToLowerInvariant();
 
             // Hard exclusions first: glazing that is NOT the canopy.
-            if (ContainsAny(obj, "gunsight", "sightglass", "hud", "hmd", "mirror", "mfd", "mfdscreen")) return -500;
-            if (ContainsAny(mat, "gunsight", "hud", "hmd", "mirror", "mfd", "reticle", "sight")) return -500;
+            if (ContainsAny(obj, "gunsight", "sightglass", "hud", "hmd", "combiner", "reflector", "mirror", "mfd", "mfdscreen")) return -500;
+            if (ContainsAny(mat, "gunsight", "hud", "hmd", "combiner", "reflector", "mirror", "mfd", "reticle", "sight")) return -500;
             // Some meshes reuse all aircraft materials, including canopy, on the
             // fuselage and intake. A transparent canopy-named material alone must
             // not turn those non-glass structural meshes into rain surfaces.

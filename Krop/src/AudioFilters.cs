@@ -270,8 +270,12 @@ namespace KropClientEffects
             // MonoMod imports its method body. Observe its audio fields without a detour.
             if (Time.unscaledTime < nextGroundScan || HostsDisabled()) return;
             nextGroundScan = Time.unscaledTime + 2f;
-            foreach (var vehicle in UnityEngine.Object.FindObjectsOfType<GroundVehicle>())
+            // The unit registry holds every live vehicle; a scene-wide object search every two
+            // seconds caused a periodic hitch in large missions.
+            var units = UnitRegistry.allUnits;
+            for (int i = 0; i < units.Count; i++)
             {
+                if (!(units[i] is GroundVehicle vehicle) || vehicle == null) continue;
                 AudioSource idle = GroundIdle?.GetValue(vehicle) as AudioSource;
                 AudioSource drive = GroundDrive?.GetValue(vehicle) as AudioSource;
                 AudioFilters.Register(idle); AudioFilters.Register(drive);

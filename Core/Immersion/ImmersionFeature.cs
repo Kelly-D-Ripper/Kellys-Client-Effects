@@ -37,7 +37,7 @@ namespace BoscaliClientExperimental.Immersion
 
         internal void Configure(ConfigFile config)
         {
-            glareEnabled = config.Bind("Immersion", "SunGlare", true, "Sun glare in cockpit view. Experimental; restart or toggle to compare.");
+            glareEnabled = config.Bind("Immersion", "SunGlare", false, "Sun glare in cockpit view (off by default). Hidden behind terrain, buildings, cloud and your own airframe; canopy glass does not block it.");
             visorEnabled = config.Bind("Immersion", "HelmetVisor", true, "Helmet glass tint, scratches and reflected sunlight in cockpit view. Does not include a reflected pilot body.");
             visorReflection = config.Bind("Immersion", "HelmetReflection", 1f, new ConfigDescription("Visor reflection strength.", new AcceptableValueRange<float>(0f, 1f)));
             contrailsEnabled = config.Bind("Immersion", "Contrails", true, "Client visual contrails; suppressed while KROP or QoL Realism Fixes is present.");

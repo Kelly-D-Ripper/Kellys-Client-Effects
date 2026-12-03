@@ -57,7 +57,8 @@ namespace ClientEffectsControlPanel
         bool open, cursorWasVisible;
         CursorLockMode previousCursor;
         int tab;
-        static readonly string[] Tabs = { "Weather", "Ocean", "Cockpit", "Trails", "Lighting", "Sound", "Battlefield" };
+        static readonly string[] Tabs = { "Weather", "Ocean", "Cockpit", "Trails", "Lighting", "Sound", "Battlefield", "NVG" };
+        const int NvgTab = 7;
         static readonly string[] CandidateIds = { Boscali, Krop, Night, Weather, Boom, CockpitAudio, CockpitFeel, Airfield };
         readonly Dictionary<string, ConfigFile> configs = new Dictionary<string, ConfigFile>();
         Assembly weatherAssembly;
@@ -151,20 +152,7 @@ namespace ClientEffectsControlPanel
                     }
                     break;
                 case 2:
-                    GUILayout.Label("Optional NVG effects use the KROP master and your normal NVG key. All start off.");
-                    Toggle(Krop, "09 Night vision", "Allow game auto NVG on camera change", "Allow game auto-NVG on camera change");
-                    Toggle(Krop, "09 Night vision", "Phosphor tint", "NVG phosphor tint");
-                    IntChoice(Krop, "09 Night vision", "Phosphor colour", "NVG phosphor colour", new[] { "Green", "White", "Amber" });
-                    Toggle(Krop, "09 Night vision", "NVG bloom", "NVG bloom");
-                    Slider(Krop, "09 Night vision", "NVG bloom strength", "NVG bloom strength", 0f, 80f);
-                    Toggle(Krop, "09 Night vision", "NVG grain", "NVG grain and static");
-                    Slider(Krop, "09 Night vision", "NVG grain strength", "NVG grain strength", 0f, 1f);
-                    Toggle(Krop, "09 Night vision", "NVG sparkles", "NVG bright speckles");
-                    IntSlider(Krop, "09 Night vision", "NVG speck count", "NVG speckle count", 0, 100);
-                    Toggle(Krop, "09 Night vision", "Nuclear NVG speckles", "Extra NVG speckles after nuclear flashes");
-                    Toggle(Krop, "09 Night vision", "NVG auto gain", "NVG automatic brightness adjustment");
-                    Toggle(Krop, "09 Night vision", "NVG transition", "NVG raise and lower animation");
-                    GUILayout.Space(8);
+                    GUILayout.Label("Night-vision settings are on the NVG tab.");
                     Toggle(Boscali, "Immersion", "PilotBodyEnabled", "First-person pilot body");
                     Toggle(Boscali, "Immersion", "PilotControlMotionEnabled", "Pilot control and G-load motion");
                     Toggle(Boscali, "Immersion", "KneeboardEnabled", "Pilot kneeboard (requires body)");
@@ -208,8 +196,11 @@ namespace ClientEffectsControlPanel
                     Toggle(Night, "4. Street Lights", "Poles", "Street-light poles");
                     EnumChoice(Night, "4. Street Lights", "Light Sources", "Street-light appearance");
                     Toggle(Boscali, "Lighting", "Compact street lighting", "Compact street lighting");
-                    Slider(Boscali, "Lighting", "Street pool radius", "Ground light radius (m)", 15f, 60f);
+                    Slider(Boscali, "Lighting", "Street pool radius", "Ground light radius limit (m)", 15f, 250f);
                     Slider(Boscali, "Lighting", "Street pool brightness", "Ground light strength", 0f, 2f);
+                    Toggle(Boscali, "Lighting", "Street light performance budget", "Street-light performance budget");
+                    Slider(Boscali, "Lighting", "Street glow draw distance km", "Street glow draw distance (km)", 2f, 80f);
+                    IntSlider(Boscali, "Lighting", "Street ground pools", "Nearest lamps lighting the ground", 64, 8192);
                     Toggle(Boscali, "Lighting", "Reduce street glow at altitude", "Reduce street glow at altitude");
                     Toggle(Boscali, "Lighting", "Reduce street glow above clouds", "Reduce street glow above clouds");
                     GUILayout.Space(8);
@@ -222,7 +213,10 @@ namespace ClientEffectsControlPanel
                     Toggle(Airfield, "Airfield lighting", "Hangars", "Hangar illumination");
                     Toggle(Airfield, "Airfield lighting", "Helipads", "Helipad lights");
                     Toggle(Airfield, "Airfield lighting", "Industrial and ports", "Industrial and port lights");
-                    GUILayout.Label("Compact lighting limits lamp size and light spread. Radius and strength apply immediately; pole layout changes may need a mission reload.");
+                    GUILayout.Label("Radius and strength apply immediately, with or without compact lighting (compact also caps pools at 60 m). The performance budget limits distant glows and ground pools; pole layout changes may need a mission reload.");
+                    break;
+                case NvgTab:
+                    DrawNightVision();
                     break;
                 case 5:
                     GUILayout.Label("Optional sound travel time uses the KROP master. UI and cockpit warnings are excluded.");
@@ -295,6 +289,7 @@ namespace ClientEffectsControlPanel
             }
             foreach(var item in UnifiedEffects.ControlsCatalog.AdditionalEffectControls.Items)
             {
+                if(tab==NvgTab)break; // catalogue category 7 is the NOAtmoFX page, not this tab
                 if(item.Category!=tab)continue;
                 if(item.Kind=="Toggle")Toggle(item.Plugin,item.Section,item.Key,item.Label);
                 else if(item.Kind=="Slider")Slider(item.Plugin,item.Section,item.Key,item.Label,item.Min,item.Max);
@@ -302,6 +297,96 @@ namespace ClientEffectsControlPanel
             GUILayout.EndScrollView();
             if (GUILayout.Button("Close")) SetOpen(false);
             GUI.DragWindow(new Rect(0, 0, 10000, 24));
+        }
+        void DrawNightVision()
+        {
+            ConfigFile kropConfig;
+            ConfigEntryBase style = configs.TryGetValue(Krop, out kropConfig) && kropConfig.ContainsKey(new ConfigDefinition("09 Night vision", "NVG style")) ? kropConfig[new ConfigDefinition("09 Night vision", "NVG style")] : null;
+            bool installed = UnifiedEffects.ControlsCatalog.ShaderNightVisionAccess.Installed;
+            GUILayout.Label(installed ? "ShaderNightVision " + UnifiedEffects.ControlsCatalog.ShaderNightVisionAccess.Version + " is installed. Choose one style; the other pauses." :
+                "Shader style needs the separate ShaderNightVision mod. Enhanced is in use.");
+            EnumChoice(Krop, "09 Night vision", "NVG style", "NVG style: " + UnifiedEffects.ControlsCatalog.ShaderNightVisionAccess.StyleLabel(style));
+            Toggle(Krop, "09 Night vision", "Allow game auto NVG on camera change", "Allow game auto-NVG on camera change");
+            GUILayout.Space(6);
+            if (!UnifiedEffects.ControlsCatalog.ShaderNightVisionAccess.ShaderSelected(style))
+            {
+                GUILayout.Label("ENHANCED - optional KROP effects use the KROP master and your normal NVG key. All start off.");
+                Toggle(Krop, "09 Night vision", "Phosphor tint", "NVG phosphor tint");
+                IntChoice(Krop, "09 Night vision", "Phosphor colour", "NVG phosphor colour", new[] { "Green", "White", "Amber" });
+                Toggle(Krop, "09 Night vision", "NVG bloom", "NVG bloom");
+                Slider(Krop, "09 Night vision", "NVG bloom strength", "NVG bloom strength", 0f, 80f);
+                Toggle(Krop, "09 Night vision", "NVG grain", "NVG grain and static");
+                Slider(Krop, "09 Night vision", "NVG grain strength", "NVG grain strength", 0f, 1f);
+                Toggle(Krop, "09 Night vision", "NVG sparkles", "NVG bright speckles");
+                IntSlider(Krop, "09 Night vision", "NVG speck count", "NVG speckle count", 0, 100);
+                Toggle(Krop, "09 Night vision", "Nuclear NVG speckles", "Extra NVG speckles after nuclear flashes");
+                Toggle(Krop, "09 Night vision", "NVG auto gain", "NVG automatic brightness adjustment");
+                Toggle(Krop, "09 Night vision", "NVG transition", "NVG raise and lower animation");
+                return;
+            }
+            GUILayout.Label("SHADER - ShaderNightVision settings" + (UnifiedEffects.ControlsCatalog.ShaderNightVisionAccess.AircraftProfiles ? " for this aircraft's profile." : "."));
+            EntryEnum(Snv("TubeType"), "Goggle shape");
+            EntryColour(Snv("NvColor"), "Phosphor colour");
+            EntrySlider(Snv("NvGainMin"), "Minimum gain", 1f, 100f);
+            EntrySlider(Snv("NvGainMax"), "Maximum gain", 1f, 100f);
+            EntryInt(Snv("NvGainPhases"), "Gain steps (= and - keys)", 1, 10);
+            EntrySlider(Snv("NvScale"), "Goggle size", .5f, 3f);
+            EntryToggle(Snv("NoiseEnabled"), "Image noise");
+            EntrySlider(Snv("NoiseIntensity"), "Noise strength", 0f, .1f);
+            EntryEnum(Snv("NoiseBlending"), "Noise blending");
+            EntryToggle(Snv("DistortionEnabled"), "Lens distortion");
+            EntrySlider(Snv("DistortionStrength"), "Distortion strength", 0f, .5f);
+            EntryToggle(Snv("NvPixelate"), "Pixelation");
+            EntryInt(Snv("NvResolution"), "Pixelation resolution", 240, 2160);
+            EntryToggle(UnifiedEffects.ControlsCatalog.ShaderNightVisionAccess.Global("fullscreenOnCamSwitch"), "Fullscreen NVG outside the cockpit");
+            EntryToggle(UnifiedEffects.ControlsCatalog.ShaderNightVisionAccess.Global("aircraftProfiles"), "Separate settings per aircraft");
+        }
+        static ConfigEntryBase Snv(string field) => UnifiedEffects.ControlsCatalog.ShaderNightVisionAccess.Profile(field);
+        void EntryToggle(ConfigEntryBase entry, string label)
+        {
+            if (!(entry?.BoxedValue is bool on)) { GUILayout.Label(label + " - unavailable"); return; }
+            bool value = GUILayout.Toggle(on, label);
+            if (value != on) entry.BoxedValue = value;
+        }
+        void EntrySlider(ConfigEntryBase entry, string label, float min, float max)
+        {
+            if (!(entry?.BoxedValue is float current)) { GUILayout.Label(label + " - unavailable"); return; }
+            GUILayout.Label(label + ": " + current.ToString("0.###"));
+            float value = GUILayout.HorizontalSlider(current, min, max);
+            if (Math.Abs(value - current) > (max - min) * .0005f) entry.BoxedValue = value;
+        }
+        void EntryInt(ConfigEntryBase entry, string label, int min, int max)
+        {
+            if (!(entry?.BoxedValue is int current)) { GUILayout.Label(label + " - unavailable"); return; }
+            GUILayout.Label(label + ": " + current);
+            int value = Mathf.Clamp(Mathf.RoundToInt(GUILayout.HorizontalSlider(current, min, max)), min, max);
+            if (value != current) entry.BoxedValue = value;
+        }
+        void EntryEnum(ConfigEntryBase entry, string label)
+        {
+            if (entry?.SettingType == null || !entry.SettingType.IsEnum) { GUILayout.Label(label + " - unavailable"); return; }
+            GUILayout.Label(label);
+            GUILayout.BeginHorizontal();
+            foreach (object value in Enum.GetValues(entry.SettingType))
+                if (GUILayout.Toggle(Equals(entry.BoxedValue, value), value.ToString(), GUI.skin.button) && !Equals(entry.BoxedValue, value)) entry.BoxedValue = value;
+            GUILayout.EndHorizontal();
+        }
+        void EntryColour(ConfigEntryBase entry, string label)
+        {
+            if (!(entry?.BoxedValue is Color current)) { GUILayout.Label(label + " - unavailable"); return; }
+            var names = UnifiedEffects.ControlsCatalog.ShaderNightVisionAccess.Phosphors;
+            int selected = UnifiedEffects.ControlsCatalog.ShaderNightVisionAccess.PhosphorIndex(current);
+            GUILayout.Label(label + (selected < 0 ? " (custom colour)" : ""));
+            GUILayout.BeginHorizontal();
+            for (int i = 0; i < names.Length; i++)
+                if (GUILayout.Toggle(selected == i, names[i], GUI.skin.button) && selected != i)
+                {
+                    Color next = current;
+                    for (int step = 0; step < names.Length && UnifiedEffects.ControlsCatalog.ShaderNightVisionAccess.PhosphorIndex(next) != i; step++)
+                        next = UnifiedEffects.ControlsCatalog.ShaderNightVisionAccess.NextPhosphor(next, 1);
+                    entry.BoxedValue = next;
+                }
+            GUILayout.EndHorizontal();
         }
         void Toggle(string id, string section, string key, string label)
         {

@@ -62,7 +62,8 @@ foreach (var relative in names)
             }
             if (replaced != 0) changes.Add(method.FullName + " - registry getter calls: " + replaced);
         }
-        var expectedMethods = relative.StartsWith("Core/") ? 2 : 1;
+        // Controls: its original lookup plus the shared ShaderNightVision accessor's single lookup.
+        const int expectedMethods = 2;
         if (changes.Count(change => change.Contains(" - registry getter calls: ")) != expectedMethods)
             throw new InvalidDataException("Unexpected number of registry consumers: " + relative);
     }

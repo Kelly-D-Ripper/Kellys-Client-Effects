@@ -162,7 +162,9 @@ public sealed partial class MetDriver
         var saved = (IDictionary)bridge.GetField("HiddenEntries", F).GetValue(null);
         var originals = saved.Keys.Cast<ConfigEntryBase>().ToDictionary(x => x, x => (ConfigDescription)Field(saved[x], "Original"));
         var values = originals.Keys.ToDictionary(x => x, x => x.BoxedValue);
-        Need(originals.Count == 7, "only the seven dormant entries receive hidden metadata");
+        // 0.8.8 also decorates entries with F1 display categories; only seven are hidden.
+        int hidden = saved.Keys.Cast<object>().Count(x => Field(Field(saved[x], "Tag"), "Browsable") is bool shown && !shown);
+        Need(hidden == 7, "only the seven dormant entries receive hidden metadata");
         try
         {
             bridge.GetMethod("RestoreDormantEntries", F).Invoke(null, null);

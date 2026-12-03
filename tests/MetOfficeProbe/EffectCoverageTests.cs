@@ -15,6 +15,10 @@ using TMPro;
 public sealed partial class MetDriver
 {
     private const string CoverageAtmo = "paul.no.clouds";
+    private const string CoverageShader = "byt0rpilot.ShaderNightVision";
+    private const int CoverageNvg = 8;
+    // The FX page's eighth button opens category 8; category 7 is the separate NOAtmoFX cloud page.
+    private static int CategoryButton(int category) => category == CoverageNvg ? 7 : category;
     [Serializable] private sealed class EffectCoverageRow
     {
         public string owner, section, key, settingType, defaultValue, value, classification, reason;
@@ -24,7 +28,7 @@ public sealed partial class MetDriver
     }
     [Serializable] private sealed class MfdCoverageRow
     {
-        public int index, category;
+        public int index, category, style;
         public string owner, section, key, kind, label, bindingSection, bindingKey, settingType, status;
         public bool sameOriginalConfigEntry, apiAgrees, f1RowFound, f1Visible, f1SameOriginalEntry, f1Checkbox;
         public bool reachable, interactable, toggleInvoked, toggleChangedOriginal, toggleRestored;
@@ -177,7 +181,20 @@ public sealed partial class MetDriver
                 object item = items[i];
                 var row = new MfdCoverageRow { index = i, category = (int)Field(item, "category"), owner = (string)Field(item, "id"),
                     section = (string)Field(item, "section"), key = (string)Field(item, "key"), kind = (string)Field(item, "kind"), label = (string)Field(item, "label") };
-                mfdRows.Add(row); Check(row.category >= 0 && row.category <= 7, "MFD row has reachable category " + row.label);
+                row.style = (int)Field(item, "style");
+                mfdRows.Add(row); Check(row.category >= 0 && row.category <= CoverageNvg, "MFD row has reachable category " + row.label);
+                Check(row.style == 0 || row.category == CoverageNvg, "only NVG rows depend on the NVG style " + row.label);
+                if (row.owner == CoverageShader)
+                {
+                    // ShaderNightVision profile rows resolve through the page's own live-profile lookup.
+                    var shaderEntry = (ConfigEntryBase)pageType.GetMethod("Find", F).Invoke(null, new[] { item });
+                    bool shaderInstalled = Chainloader.PluginInfos.ContainsKey(CoverageShader);
+                    if (shaderEntry == null) { row.status = "optional-add-on-absent"; Check(!shaderInstalled, "installed ShaderNightVision resolves MFD row " + row.key); continue; }
+                    Check(row.style == 2, "ShaderNightVision rows appear only in Shader style " + row.key);
+                    row.bindingSection = shaderEntry.Definition.Section; row.bindingKey = shaderEntry.Definition.Key;
+                    row.settingType = shaderEntry.SettingType.FullName; row.status = "shader-nvg-live-profile-entry";
+                    continue;
+                }
                 if (!owners.TryGetValue(row.owner, out var owner))
                 { row.status = "optional-add-on-absent"; Check(row.owner == CoverageAtmo && !manifest.noAtmoInstalled, "only optional add-on may have unavailable MFD binding " + row.label); continue; }
                 ConfigDefinition definition;
@@ -204,7 +221,7 @@ public sealed partial class MetDriver
                     row.sameOriginalConfigEntry = ReferenceEquals(find.Invoke(null, new[] { item }), entry);
                     bool typeValid = row.kind == "Toggle" ? entry.SettingType == typeof(bool) : row.kind == "Slider" ? entry.SettingType == typeof(float) :
                         new[] { "IntSlider", "Phosphor", "Front", "Downscale" }.Contains(row.kind) ? entry.SettingType == typeof(int) :
-                        row.kind == "Preset" ? entry.SettingType == typeof(string) : row.kind == "EnumChoice" && entry.SettingType.IsEnum;
+                        row.kind == "Preset" ? entry.SettingType == typeof(string) : (row.kind == "EnumChoice" || row.kind == "NvgStyle") && entry.SettingType.IsEnum;
                     Check(typeValid, "MFD kind matches bound setting type " + row.label);
                 }
                 Check(row.sameOriginalConfigEntry, "MFD reads original ConfigEntry " + row.label);
@@ -379,9 +396,29 @@ public sealed partial class MetDriver
                 else
                 {
                     ((Button)Field(launcher, "effectsTab")).onClick.Invoke();
-                    ((Button[])Field(page, "categories"))[category].onClick.Invoke();
+                    ((Button[])Field(page, "categories"))[CategoryButton(category)].onClick.Invoke();
                 }
-                var categoryRows = rows.Where(x => x.category == category).ToArray();
+                // The NVG tab shows Enhanced or Shader rows. Walk each available style separately.
+                bool shaderInstalled = Chainloader.PluginInfos.TryGetValue(CoverageShader, out var shaderInfo) && shaderInfo.Instance != null;
+                ConfigEntryBase style = owners.TryGetValue("aaron.boscali.krop-unified", out var krop) ? krop.Config[new ConfigDefinition("09 Night vision", "NVG style")] : null;
+                ConfigFile shaderConfig = shaderInstalled ? shaderInfo.Instance.Config : null;
+                bool shaderSave = shaderConfig != null && shaderConfig.SaveOnConfigSet;
+                string[] passes = category != CoverageNvg ? new string[] { null } : shaderInstalled ? new[] { "Enhanced", "Shader" } : new[] { "Enhanced" };
+                if (category == CoverageNvg && !shaderInstalled)
+                    foreach (var row in rows.Where(x => x.category == category && x.style == 2)) row.toggleStatus = "optional-add-on-unavailable";
+                if (shaderConfig != null) shaderConfig.SaveOnConfigSet = false;
+                try {
+                foreach (string pass in passes)
+                {
+                if (pass != null)
+                {
+                    check(style != null, "NVG style setting exists");
+                    style.BoxedValue = Enum.Parse(style.SettingType, pass);
+                    while ((int)Field(page, "page") > 0) ((Button)Field(page, "previous")).onClick.Invoke();
+                    Call(page, "Refresh");
+                }
+                bool shaderPass = pass == "Shader";
+                var categoryRows = rows.Where(x => x.category == category && (x.style == 0 || (x.style == 2) == shaderPass)).ToArray();
                 for (int slot = 0; slot < categoryRows.Length; slot++)
                 {
                     var row = categoryRows[slot];
@@ -401,8 +438,8 @@ public sealed partial class MetDriver
                         row.toggleStatus = locked ? "host-policy-locked" : "unexpected-disabled-toggle";
                         check(locked, "only host-owned cloud settings may disable a loaded effect toggle " + row.label); continue;
                     }
-                    var owner = owners[row.owner];
-                    var entry = owner.Config[new ConfigDefinition(row.bindingSection, row.bindingKey)];
+                    var entry = row.owner == CoverageShader ? (ConfigEntryBase)page.GetType().GetMethod("Find", F).Invoke(null, new[] { items[row.index] }) :
+                        owners[row.owner].Config[new ConfigDefinition(row.bindingSection, row.bindingKey)];
                     object previous = entry.BoxedValue;
                     bool apiBefore = row.kind == "Feature" && (bool)getFeature.Invoke(null, new object[] { row.key });
                     try
@@ -422,6 +459,9 @@ public sealed partial class MetDriver
                     }
                     finally { entry.BoxedValue = previous; Call(page, "Refresh"); }
                 }
+                }
+                }
+                finally { if (shaderConfig != null) shaderConfig.SaveOnConfigSet = shaderSave; }
             }
         }
         finally

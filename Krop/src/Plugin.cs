@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace KropClientEffects
 {
-    [BepInPlugin(Guid, "Unified Client Effects: KROP", "0.3.0")]
+    [BepInPlugin(Guid, "Unified Client Effects: KROP", "0.3.1")]
     [BepInIncompatibility("pavehog727.qolrealismfixes")]
     [BepInIncompatibility("aaron.krop.client-effects")]
     public sealed class Plugin : BaseUnityPlugin
@@ -22,6 +22,7 @@ namespace KropClientEffects
             VisualRefinementSettings.Initialize();
             NightVisionCameraChoice.Initialize();
             NightVisionEffects.Initialize();
+            NightVisionStyle.Initialize();
             AudioPropagation.Initialize();
             if (Application.isBatchMode || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null || GameManager.IsHeadless)
             {
@@ -53,6 +54,7 @@ namespace KropClientEffects
             Patches.ContrailEffectPatch.ClearAll(); Patches.AirWakeEffectPatch.ClearAll();
             VisualRefinements.Clear();
             NightVisionEffects.Clear();
+            NightVisionStyle.Clear();
             AudioPropagation.Clear();
         }
     }
@@ -66,6 +68,8 @@ namespace KropClientEffects
         private void Update()
         {
             if (!Plugin.Running) return;
+            // The style choice also applies while the KROP master is off.
+            NightVisionStyle.Tick();
             if (!Settings.Master.Value)
             {
                 if (!cleared) Plugin.ClearScene();

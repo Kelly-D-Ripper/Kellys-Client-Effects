@@ -9,7 +9,8 @@ namespace BoscaliSummer.Modules.Immersion.Visuals
     /// the sun's colour and strength through the air (white and fierce overhead, a dim orange glow at sunset) and
     /// goes out behind terrain, buildings and cloud. Drawn by the URP lens flare the game ships for its fireballs.
     /// - Fades smoothly beyond the rendered view and skips the physics raycast once the glare is out of sight.
-    /// - One raycast at 10 Hz on the StaticsMask.
+    /// - One raycast at 10 Hz on the StaticsMask, plus one short ray against the local aircraft's own colliders
+    ///   so the nose, wings, tail and fuselage hide it. Canopy/glass parts are ignored.
     /// Uses a proxy GameObject positioned in beginCameraRendering inside the camera far clip.
     /// </summary>
     internal sealed class SunGlare
@@ -87,7 +88,8 @@ namespace BoscaliSummer.Modules.Immersion.Visuals
             if (Time.unscaledTime >= nextCheck)
             {
                 nextCheck = Time.unscaledTime + CheckInterval;
-                blocked = Physics.Raycast(eye, toSun, RayLength, PhysicsLayers.StaticsMask, QueryTriggerInteraction.Ignore);
+                blocked = Physics.Raycast(eye, toSun, RayLength, PhysicsLayers.StaticsMask, QueryTriggerInteraction.Ignore) ||
+                    OwnAirframeBlocks(eye, toSun);
             }
 
             // Rays need a clean line to the disc: thin cloud leaves a glow, not a starburst, so cloud counts cubed.
@@ -106,6 +108,41 @@ namespace BoscaliSummer.Modules.Immersion.Visuals
             // Glare follows how bright the disc looks, not its radiance: a square-root response keeps a low sun's glow.
             frameIntensity = visibility * Gain * Mathf.Sqrt(0.2126f * r + 0.7152f * g + 0.0722f * b);
             flare.intensity = frameIntensity * viewFade;
+        }
+
+        private const float AirframeRay = 80f;
+        private static readonly RaycastHit[] airframeHits = new RaycastHit[24];
+
+        /// <summary>
+        /// True when a solid part of the local aircraft lies between the eye and the sun. A ray that starts inside a
+        /// convex collider (the cockpit section around the pilot) does not report it, and glass/canopy parts are skipped,
+        /// so looking out through the canopy still shows the glare.
+        /// </summary>
+        internal static bool OwnAirframeBlocks(Vector3 eye, Vector3 toSun)
+        {
+            if (!GameManager.GetLocalAircraft(out Aircraft own) || own == null) return false;
+            Transform root = own.transform;
+            int count = Physics.RaycastNonAlloc(eye, toSun, airframeHits, AirframeRay, ~0, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                Collider hit = airframeHits[i].collider;
+                if (hit == null || !hit.transform.IsChildOf(root) || IsGlass(hit.transform, root)) continue;
+                return true;
+            }
+            return false;
+        }
+
+        internal static bool IsGlass(Transform part, Transform root)
+        {
+            for (Transform t = part; t != null && t != root; t = t.parent)
+            {
+                string name = t.name;
+                if (name.IndexOf("canopy", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    name.IndexOf("glass", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    name.IndexOf("windscreen", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    name.IndexOf("windshield", System.StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            }
+            return false;
         }
 
         /// <summary>Use the rendered view, including camera-parent scale or an explicit view override.</summary>

@@ -12,10 +12,10 @@
       "input": "BepInEx/plugins/UnifiedEffects/Core/BoscaliUnified.dll",
       "output": "BoscaliUnified.dll",
       "originalSha256": "F0A0A59F3FDCCF174DEA620B6CD1C57A20A03313E6AEE703B65D0C5D686A42B2",
-      "preparedSha256": "AC080A94E298EB3153206A2DBAF5B52046F86FA53668F3984E65ECD49B03C6AF",
-      "bytes": 2794496,
+      "preparedSha256": "606F86B47CA34E646DE819BE08E6378DD8AFE88EC1DF555FC0BB5612A14CCEA2",
+      "bytes": 2803712,
       "changes": [
-        "Rebuilt optional client-effects module; SHA256 99E9C60A310EB5D28FB7A86800E29243E960BBBCCCDA15C40A4AEF972E162B31",
+        "Rebuilt optional client-effects module; SHA256 0CDD5E7B3E717640029126A6D76029A94453E313D634A7E2CEB18C2B804ECA2C",
         "System.Void BoscaliSummer.Modules.Immersion.Runtime.CockpitPilot::LateUpdate() - registry getter calls: 1",
         "System.Void BoscaliClientExperimental.Immersion.ImmersionRuntime::Update() - registry getter calls: 3"
       ]
@@ -24,10 +24,10 @@
       "input": "BepInEx/plugins/UnifiedEffects/KROP/KROP.UnifiedEffects.dll",
       "output": "KROP.UnifiedEffects.dll",
       "originalSha256": "2CCAB4D85F6BEE95D4FDC0F96A1E7FE97CC09DCBC4AF7B14E3EB1976BF4301D8",
-      "preparedSha256": "B50AF265D275E5195F006240666B0251394B6D7164F5626F9F91BA1C05CE2999",
-      "bytes": 5588480,
+      "preparedSha256": "4DE129C7A2BD1C300F4C8B9E199DD33EA891144D952FF1F3EDC979807183A320",
+      "bytes": 5594112,
       "changes": [
-        "Rebuilt optional client-effects module; SHA256 F209D920D26D45B46983687BAD9A00652CC276964D8E61DBE9015ADBC2675B65"
+        "Rebuilt optional client-effects module; SHA256 697C336641AF426A61FAA22ABF2A7B4B73C5450629040E408933D81DA3425713"
       ]
     },
     {
@@ -53,40 +53,41 @@
       "input": "BepInEx/plugins/UnifiedEffects/CockpitAudio/Boscali.CockpitAudio.dll",
       "output": "Boscali.CockpitAudio.dll",
       "originalSha256": "4FEE728682A780FD925F767638AB302B1FA3EF75DF052B4966E56BC9E55E6C6A",
-      "preparedSha256": "F90F43EA69DB6B54E9F30DB98F79B5C64698023281811E5ACE75E5D13B4C00B7",
+      "preparedSha256": "3F4F9DF586768106836FD09AF4D98077369E695CE75B5DB6B18084D8A7D54EBC",
       "bytes": 684032,
       "changes": [
-        "Rebuilt optional client-effects module; SHA256 1E9EDCB83E7BD0068200E85C2135130301EB22FDEE77A8FA6F436C33ACE3A6AE"
+        "Rebuilt optional client-effects module; SHA256 975A2B7CD34F59814462EDE185CB64E94E845A976997D520C59764956DAFAF29"
       ]
     },
     {
       "input": "BepInEx/plugins/UnifiedEffects/CockpitFeel/Boscali.CockpitFeel.dll",
       "output": "Boscali.CockpitFeel.dll",
       "originalSha256": "E10C60BFF8F4B3334D99431A32C08502685DF6AE1E5749479EA35E4BDE1143FB",
-      "preparedSha256": "76572FFAB59B82A734236766A378AE435B32676362B54FD2B74A9CD2D1984779",
+      "preparedSha256": "D8A24F5083B19E5F4BEDED93B48EF5E86D5C8202B3C2AF2CBC49D6E7EB4FFAC2",
       "bytes": 33792,
       "changes": [
-        "Rebuilt optional client-effects module; SHA256 D7FC04CA681485A5B3C85E6639986353B4904CEAC5099F64EC0C7B798589E7D7"
+        "Rebuilt optional client-effects module; SHA256 2971B9CF86222A8EB978A68EB1E9903C844955BCC82A1638DD106198C4476D4D"
       ]
     },
     {
       "input": "BepInEx/plugins/UnifiedEffects/Missile/Boscali.UnifiedMissileBoom.dll",
       "output": "Boscali.UnifiedMissileBoom.dll",
       "originalSha256": "1CA7AE7A412ED41E649DFEE345DE0579368AE79B2E850E57232D239F819E88AA",
-      "preparedSha256": "1798F9CA99254C6299CDA8C21860A3BFD78BC0D4004BD501F4F3E7032F2DBFB9",
+      "preparedSha256": "BC652905A4B184314B96411B715B793E22439241B2D9304ABA1AB3C85CEDF9D2",
       "bytes": 419840,
       "changes": [
-        "Rebuilt optional client-effects module; SHA256 D37699DD1B6767380212CE06F6A7F1408FB6B8D062A9EAAEA2F566E22A079E4B"
+        "Rebuilt optional client-effects module; SHA256 734AC97DFF00E737C7D7184C0D58BEA22AE4DD8F098CAE7C8E7E6EDD4451BA20"
       ]
     },
     {
       "input": "BepInEx/plugins/UnifiedEffects/Controls/ClientEffectsControlPanel.dll",
       "output": "ClientEffectsControlPanel.dll",
       "originalSha256": "6B546442739EF7ED46860E1FA3FA685CB69A6A2A287C7A3B4E933CEC34C374F4",
-      "preparedSha256": "9BE6CE05FBF40CF35079C431772488AC4DBA9CE3AE4D5257393D0C720E5E6810",
-      "bytes": 40448,
+      "preparedSha256": "EABEEB811259A9B275645230342E5F440F5A4ECF750C9C257C5ED5E48F8633D0",
+      "bytes": 46592,
       "changes": [
-        "Rebuilt optional client-effects module; SHA256 E3BB3891442F041933C9F2656603D46EF54CFAFD2ED85DE0C79C43AEC3C7D9DF",
+        "Rebuilt optional client-effects module; SHA256 2DC103C3B5A724D0674F3E151F04CFF44F79CDF80B37530453EF25EC317ABA77",
+        "BepInEx.PluginInfo UnifiedEffects.ControlsCatalog.ShaderNightVisionAccess::Info() - registry getter calls: 1",
         "System.Void ClientEffectsControlPanel.Panel::CaptureAvailable() - registry getter calls: 1"
       ]
     }

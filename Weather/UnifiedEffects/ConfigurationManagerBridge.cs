@@ -30,25 +30,103 @@ namespace UnifiedEffects
             "aaron.boscali.betternight/2. Night/Extra Ambient When NVG Active"
         };
         private static readonly Dictionary<ConfigEntryBase, HiddenEntry> HiddenEntries = new Dictionary<ConfigEntryBase, HiddenEntry>();
-        private sealed class ConfigurationManagerAttributes { public bool? Browsable = false; }
+        // Configuration Manager copies public fields from any tag whose type is named ConfigurationManagerAttributes.
+        // Only display metadata changes: config files, sections and keys keep their original identities.
+        private sealed class ConfigurationManagerAttributes { public bool? Browsable; public string Category; }
         private sealed class HiddenEntry
         {
             internal readonly ConfigDescription Original, Decorated;
-            internal readonly object Tag = new ConfigurationManagerAttributes();
-            internal HiddenEntry(ConfigEntryBase entry)
+            internal readonly object Tag;
+            internal HiddenEntry(ConfigEntryBase entry, bool hidden, string category)
             {
                 Original = entry.Description;
+                Tag = new ConfigurationManagerAttributes { Browsable = hidden ? false : (bool?)null, Category = category };
                 Decorated = new ConfigDescription(Original?.Description ?? "", Original?.AcceptableValues,
                     (Original?.Tags ?? Array.Empty<object>()).Concat(new[] { Tag }).ToArray());
             }
+        }
+
+        // F1 lists plugins alphabetically by display name. Give the private modules one shared
+        // prefix so the whole pack sits together under the public "Client Effects & Weather" entry.
+        internal const string FamilyName = "Client Effects & Weather";
+        internal static readonly Dictionary<string, string> ModuleNames = new Dictionary<string, string>(StringComparer.Ordinal) {
+            ["aaron.boscali.unified"] = FamilyName + " - Pilot, Street Lights & Warnings",
+            ["aaron.boscali.krop-unified"] = FamilyName + " - KROP Effects, Audio & NVG",
+            ["aaron.boscali.betternight"] = FamilyName + " - Better Night",
+            ["aaron.boscali.cockpit-audio"] = FamilyName + " - Cockpit Audio",
+            ["aaron.boscali.cockpitfeel"] = FamilyName + " - Cockpit Feel",
+            ["aaron.boscali.airfield-lighting"] = FamilyName + " - Airfield Lighting",
+            ["aaron.boscali.missile-unified"] = FamilyName + " - Missile Booms",
+            ["aaron.boscali.control-unified"] = FamilyName + " - Ctrl+F8 Panel",
+        };
+        private static readonly PropertyInfo NameProperty = typeof(BepInPlugin).GetProperty(nameof(BepInPlugin.Name));
+        // BepInPlugin is an Attribute: its equality and hash follow field values, which a rename changes.
+        private static readonly List<KeyValuePair<BepInPlugin, string>> OriginalNames = new List<KeyValuePair<BepInPlugin, string>>();
+
+        // Display categories (F1 only). Keys are owner/section/key; unmatched entries keep their section.
+        internal static string DisplayCategory(string owner, string section, string key)
+        {
+            if (owner == "aaron.boscali.weather-unified" && section == "Weather")
+            {
+                switch (key)
+                {
+                    case "Enabled": case "ConsoleKey": case "ConsoleKeyRequiresCtrl": case "ConsoleKeyOFallback":
+                        return "Weather - General";
+                    case "TapeMoves": case "Pace": case "SeedMode": case "FixedSeed": case "MinConditions":
+                    case "MaxConditions": case "WindVariability": case "TurbulenceMultiplier":
+                        return "Weather - Forecast";
+                    case "SunShaftsEnabled": case "SunDiscEnabled": case "SkyPhenomenaEnabled": case "AuroraEnabled":
+                    case "RedSpritesEnabled": case "BlueJetsEnabled": case "DarkNightsEnabled":
+                    case "CinematicCloudsEnabled": case "CloudHalfResolution": case "CloudTemporalUpdate":
+                        return "Environment - Sky & night";
+                    case "OceanWavesEnabled": case "SeaSprayEnabled": case "SeaSprayParticlesEnabled":
+                    case "SeaFoamWakeEnabled": case "SeaSurfaceWashEnabled":
+                        return "Environment - Ocean";
+                    default:
+                        return "Weather - Rain & storms";
+                }
+            }
+            if (owner == "aaron.boscali.unified")
+            {
+                switch (section)
+                {
+                    case "Immersion":
+                        return key == "SunGlare" || key == "HelmetVisor" || key == "HelmetReflection" ? "Cockpit - Sun glare & visor" : "Cockpit - Pilot body";
+                    case "Lighting": return "Lighting - Street lights";
+                    case "Audio": return "Audio - Voice warnings";
+                    case "Impact marks": return "Visual - Impact marks";
+                }
+            }
+            if (owner == "aaron.boscali.krop-unified" && section == "09 Night vision") return "09 Night vision (Enhanced mode)";
+            return null;
         }
 
         internal static void Shutdown()
         {
             NoAtmoConfigurationDrawers.DetachAll();
             RestoreDormantEntries();
+            RestoreModuleNames();
             harmony?.UnpatchSelf();
             harmony = null;
+        }
+
+        private static void RenameModules()
+        {
+            if (NameProperty?.GetSetMethod(true) == null) return;
+            foreach (var info in ModuleRegistry.PrivateModules)
+            {
+                var metadata = info?.Metadata;
+                if (metadata == null || OriginalNames.Any(x => ReferenceEquals(x.Key, metadata)) || !ModuleNames.TryGetValue(metadata.GUID, out string name)) continue;
+                OriginalNames.Add(new KeyValuePair<BepInPlugin, string>(metadata, metadata.Name));
+                NameProperty.SetValue(metadata, name, null);
+            }
+        }
+
+        private static void RestoreModuleNames()
+        {
+            foreach (var pair in OriginalNames)
+                if (NameProperty?.GetSetMethod(true) != null) NameProperty.SetValue(pair.Key, pair.Value, null);
+            OriginalNames.Clear();
         }
 
         internal static void Initialize(ManualLogSource log)
@@ -86,6 +164,7 @@ namespace UnifiedEffects
                 if (!expanded.Contains(owner)) expanded.Add(owner);
             }
             if (expanded != null) __result = expanded.ToArray();
+            RenameModules();
             HideDormantEntries(__result);
         }
 
@@ -98,9 +177,12 @@ namespace UnifiedEffects
                 foreach (var setting in owner.Config)
                 {
                     var entry = setting.Value;
-                    string identity = owner.Info.Metadata.GUID + "/" + setting.Key.Section + "/" + setting.Key.Key;
-                    if (!DormantKeys.Contains(identity) || HiddenEntries.ContainsKey(entry)) continue;
-                    var hidden = new HiddenEntry(entry);
+                    string guid = owner.Info.Metadata.GUID;
+                    string identity = guid + "/" + setting.Key.Section + "/" + setting.Key.Key;
+                    bool dormant = DormantKeys.Contains(identity);
+                    string category = DisplayCategory(guid, setting.Key.Section, setting.Key.Key);
+                    if ((!dormant && category == null) || HiddenEntries.ContainsKey(entry)) continue;
+                    var hidden = new HiddenEntry(entry, dormant, category);
                     DescriptionField.SetValue(entry, hidden.Decorated);
                     HiddenEntries.Add(entry, hidden);
                 }

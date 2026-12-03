@@ -1,4 +1,4 @@
-"""Seal the tested local 0.8.7 candidate; never install or publish it."""
+"""Seal the tested 0.8.8 client release ZIP locally; never install or publish it."""
 from __future__ import annotations
 
 import argparse
@@ -12,11 +12,12 @@ import zipfile
 
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "0.8.7"
+VERSION = "0.8.8"
 BASELINE = ROOT.parent / "SinglePluginCandidate/dist/KellysClientEffects-v0.8.3-CLIENT.zip"
 BASELINE_SHA = "CAA9E4AA43AEBEBBD9010651F9DA9919E1CB35948A3B50B71CEDFD3BE151BB02"
 STARTUP_SHA = "35CC24B43BA7B8837052958E0DA01C3483ABDB44C743C9A723FA57DA0C8DB79A"
-ARCHIVE_NAME = f"KellysClientEffects-v{VERSION}-CLIENT-CANDIDATE.zip"
+ARCHIVE_NAME = f"KellysClientEffects-v{VERSION}-CLIENT.zip"
+NOTICES_NAME = "THIRD-PARTY-NOTICES.md"
 MAIN_NAME = "BepInEx/plugins/UnifiedEffects/UnifiedEffects.dll"
 STARTUP_NAME = "BepInEx/patchers/UnifiedEffectsStartup.dll"
 SOURCE_URL = "https://github.com/Kelly-D-Ripper/Kellys-Client-Effects"
@@ -81,6 +82,7 @@ def verify_run(directory: Path, payload: dict[str, bytes]) -> dict:
         "disabledBoot": bool(launch.get("disabledBoot", False)),
         "doormanInstalled": "plugins/KellysJOINCHECK.dll" in recorded,
         "noAtmoInstalled": "plugins/NoAtmoFX/NoAtmoFX.dll" in recorded,
+        "shaderNightVisionInstalled": "plugins/ShaderNightVision/ShaderNightVision.dll" in recorded,
         "configurationManagerInstalled": "plugins/ConfigurationManager/ConfigurationManager.dll" in recorded,
         "menuAuditSha256": sha(menu_path.read_bytes()) if menu is not None else None,
         "menuBooleans": menu["booleanCount"] if menu is not None else None,
@@ -93,40 +95,21 @@ def verify_run(directory: Path, payload: dict[str, bytes]) -> dict:
     }
 
 
-def external_links(markdown: str) -> str:
-    # The lean archive contains no standalone source/credit files. Keep every link useful.
-    markdown = markdown.replace("](" + "CREDITS.md)", "](#credits)")
-    markdown = markdown.replace("](EFFECT-TOGGLE-AUDIT.md)", "](#effect-control-audit)")
-    return re.sub(
-        r"\]\((?!https?://|#)([^)]+)\)",
-        lambda match: "](" + SOURCE_URL + "/blob/main/" + match[1] + ")",
-        markdown,
-    )
-
-
-def packaged_readme(baseline: zipfile.ZipFile) -> bytes:
+def packaged_notices(baseline: zipfile.ZipFile) -> bytes:
+    """Only the licence notices the bundled third-party code requires to travel with the binaries."""
     old = baseline.read("README.md").decode("utf-8-sig")
     opening = re.search(r"<details>\r?\n<summary>Third-party licence notices</summary>", old)
     require(opening is not None, "Pinned baseline has no original inline licence notices")
-    # The baseline's notices occupy the final details block. Preserve them verbatim.
     notices = old[opening.start():]
     require("</details>" in notices, "Pinned licence block is incomplete")
-    intro = (ROOT / "README.md").read_text(encoding="utf-8-sig").rstrip()
-    credits = (ROOT / "CREDITS.md").read_text(encoding="utf-8-sig").rstrip()
-    control_audit = (ROOT / "EFFECT-TOGGLE-AUDIT.md").read_text(encoding="utf-8-sig").rstrip()
-    require(VERSION in intro, "Candidate README does not identify " + VERSION)
-    require("\u2014" not in intro + credits, "README/credits must use regular hyphens")
-    combined = external_links(intro) + "\n\n" + external_links(credits) + "\n\n"
-    combined += '<a id="effect-control-audit"></a>\n<details>\n<summary>Full effect and menu audit</summary>\n\n' + control_audit + '\n\n</details>\n\n'
-    combined += (
-        "[Source repository](" + SOURCE_URL + ") | "
-        "[Adapted canopy-rain shader source and masks](" + SOURCE_URL +
-        "/tree/954a4640da16fd81871b598463da8ce294e9bec7/third-party/RainyGlassShader)\n\n"
-        "The canopy-rain shader uses LGPL-2.1 material. Its source and masks are linked above. "
-        "The original third-party notices follow.\n\n" + notices
+    header = (
+        "# Third-party notices\n\n"
+        "Client Effects & Weather " + VERSION + " includes code from Boscali Summer, Better Night and KROP. "
+        "The canopy-rain shader uses LGPL-2.1 material; its source and masks are at " + SOURCE_URL +
+        "/tree/954a4640da16fd81871b598463da8ce294e9bec7/third-party/RainyGlassShader\n\n"
     )
-    require(notices in combined, "Original notices were not retained")
-    return combined.encode("utf-8")
+    require("—" not in header, "Notices header must use regular hyphens")
+    return (header + notices).encode("utf-8")
 
 
 def zip_bytes(payload: dict[str, bytes]) -> bytes:
@@ -140,7 +123,7 @@ def zip_bytes(payload: dict[str, bytes]) -> bytes:
     sealed = buffer.getvalue()
     with zipfile.ZipFile(io.BytesIO(sealed)) as archive:
         require(archive.testzip() is None, "ZIP CRC validation failed")
-        require(set(archive.namelist()) == {MAIN_NAME, STARTUP_NAME, "README.md"}, "Unexpected archive contents")
+        require(set(archive.namelist()) == {MAIN_NAME, STARTUP_NAME, NOTICES_NAME}, "Unexpected archive contents")
         for name, data in payload.items():
             require(archive.read(name) == data, f"ZIP extraction differs: {name}")
     return sealed
@@ -177,26 +160,32 @@ def main() -> None:
     runs = [verify_run(p, payload) for p in directories]
     require(any(not run["disabledBoot"] for run in runs), "At least one enabled-pack mission test is required")
     with zipfile.ZipFile(io.BytesIO(baseline_bytes)) as baseline:
-        payload["README.md"] = packaged_readme(baseline)
+        payload[NOTICES_NAME] = packaged_notices(baseline)
     archive = zip_bytes(payload)
     manifest = {
         "version": VERSION,
-        "status": "local candidate",
+        "status": "release build, not published",
         "archive": ARCHIVE_NAME,
         "sha256": sha(archive),
         "size": len(archive),
         "installed": False,
         "published": False,
         "databaseImpact": "none",
-        "configurationImpact": "Adds Weather display/Fast volumetric weather transitions (true) and Volumetric transition seconds (5). Existing settings retained. Direct cloud presets are session state; NOAtmoFX settings are not overwritten. No config files included.",
+        "configurationImpact": "Adds 09 Night vision/NVG style (Auto) and Lighting/Street light performance budget (true), Street glow draw distance km (30), Street ground pools (1024). New-install defaults change for Compact street lighting, Reduce street glow at altitude, SunGlare and Harness strain (now off); Street pool radius range widens to 15-250 m (default stays 35 m). Existing saved values are retained. ShaderNightVision settings are edited only through its own entries when the user changes them. No config files included.",
         "baseline": {"archive": BASELINE.name, "sha256": BASELINE_SHA},
-        "featureBaseline": {"version": "0.8.6", "sourceCommit": "3a962783e31da3c587e62f2282f35f1a3fe76c98"},
-        "sourceBranch": "codex/volumetric-weather-0.8.7",
+        "featureBaseline": {"version": "0.8.7", "sourceCommit": "0f0ef7e86067fd3f2626083b8f3aec72f889df48"},
+        "sourceBranch": "codex/feedback-shader-nvg-0.8.8",
         "sourceCommit": subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
         "sourceDirty": bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT, text=True).strip()),
         "files": [{"path": name, "size": len(data), "sha256": sha(data)} for name, data in sorted(payload.items())],
         "missionTests": runs,
         "limits": [
+            "ShaderNightVision 1.1.3 style switching is verified in an isolated offline mission (prefix ownership, canvas, screen-copy hook, native NVG hand-over). Visible goggle rendering and its = / - gain keys were not checked by a person.",
+            "Street-light budget output matches Better Night's passes exactly on the test map (3,085 lamps) and its two CPU passes ran about 3x faster; frame rate and GPU cost with street lamps were not measured.",
+            "Own-airframe glare occlusion was verified on one aircraft (single collider); canopy-frame bows are not treated as blocking.",
+            "Pack CPU cost was profiled in the hidden mission (about 0.5 ms/frame day cockpit, 0.27 ms night, 0.25 ms rain); GPU cost was not measured. Street-lamp frame drops are attributed to Better Night ground-pool overdraw by analysis, not by GPU measurement.",
+            "Canopy rain/HUD: the native HUD is a Screen Space Overlay canvas drawn after all cameras. The tester's screenshot was not reproduced; the pane-size floor and inner-shell de-duplication were checked against every stock aircraft prefab and one aircraft in flight, not on modded aircraft.",
+            "NOAtmoFX 1.4.0 regression was not re-run for 0.8.8 (its test assets were not available); the volumetric weather code is unchanged from 0.8.7.",
             "Fast cloud transitions and direct volumetric presets are verified for NOAtmoFX 1.4.0 in single player only. Wind drift keeps the add-on's own smoothing; feature switches and personal cloud-shape settings remain respected.",
             "F1 custom-drawer visible rendering remains OPEN when the hidden fixture receives no OnGUI events. Original config bindings, checkbox callbacks and real F1 menu discovery are tested separately.",
             "Visible ordinary-frame NVG auto-gain sampling remains open: hidden tests suppress normal camera rendering; actual URP render-request sampling and cleanup pass.",
@@ -204,7 +193,7 @@ def main() -> None:
             "Sustained frame-time and performance acceptance remains open; no FPS improvement claimed.",
             "Human flight, audio and visual acceptance across aircraft/airfields remains open.",
             "Physical keyboard delivery and visible Ctrl+F8 IMGUI rendering remain open; native MFD and simulated shortcut logic were checked separately.",
-            "NOAtmoFX remains a separately downloaded optional add-on and is not included.",
+            "NOAtmoFX and ShaderNightVision remain separately downloaded optional add-ons and are not included.",
         ],
     }
     dist = args.output_dir.resolve()

@@ -1,0 +1,197 @@
+{
+  "JsonVersion": 6,
+  "MapKey": {
+    "Type": "GameWorldPrefab",
+    "Path": "Terrain_naval"
+  },
+  "missionSettings": {
+    "description": "Y-wing 0.3.0 local acceptance mission, airborne start. 34 proton torpedoes. Linked/rapid nose lasers and roof ion guns. Gear must be raised to fire; each ordnance press releases one round. Continuous auxiliary collective: midpoint neutral, above climbs, below descends. Native spawn, flight, ordnance, landing and multiplayer acceptance pending.",
+    "allowEventContent": true,
+    "Tags": [],
+    "playerMode": "Singleplayer",
+    "allowRespawn": true,
+    "playerStartingRank": 6,
+    "rankMultiplier": 1,
+    "successfulSortieBonus": 0.25,
+    "nuclearEscalationThreshold": 0,
+    "strategicEscalationThreshold": 0,
+    "minRankTacticalWarhead": 0,
+    "minRankStrategicWarhead": 0,
+    "cameraStartPosition": {
+      "IsOverride": true,
+      "Value": {
+        "Position": {
+          "x": -25000,
+          "y": 1500,
+          "z": -25000
+        },
+        "Rotation": {
+          "x": 0,
+          "y": 0,
+          "z": 0,
+          "w": 1
+        }
+      }
+    },
+    "missionRoads": {
+      "roads": []
+    },
+    "missionSeaLanes": {
+      "roads": []
+    },
+    "wrecksMaxNumber": 10,
+    "wrecksDecayTime": 60
+  },
+  "environment": {
+    "timeOfDay": 12,
+    "timeFactor": 0,
+    "weatherIntensity": 0,
+    "cloudAltitude": 3000,
+    "windSpeed": 0,
+    "windTurbulence": 0,
+    "windHeading": 0,
+    "windRandomHeading": 0,
+    "moonPhase": 14
+  },
+  "aircraft": [
+    {
+      "type": "SmallFighter1",
+      "faction": "Boscali",
+      "UniqueName": "YWingAcceptanceTarget",
+      "globalPosition": {
+        "x": -25000,
+        "y": 1800,
+        "z": -23500
+      },
+      "rotation": {
+        "x": 0,
+        "y": 0,
+        "z": 0,
+        "w": 1
+      },
+      "CaptureStrength": {
+        "IsOverride": false,
+        "Value": 0
+      },
+      "CaptureDefense": {
+        "IsOverride": false,
+        "Value": 0
+      },
+      "playerControlled": true,
+      "playerControlledPriority": 100,
+      "savedLoadout": {
+        "Selected": []
+      },
+      "livery": 0,
+      "liveryType": "Builtin",
+      "liveryName": "",
+      "fuel": 1,
+      "skill": 1,
+      "bravery": 0.5,
+      "startingSpeed": 100
+    }
+  ],
+  "vehicles": [],
+  "ships": [],
+  "buildings": [],
+  "scenery": [],
+  "containers": [],
+  "missiles": [],
+  "pilots": [],
+  "airbases": [],
+  "factions": [
+    {
+      "factionName": "Boscali",
+      "preventJoin": false,
+      "preventDonation": true,
+      "supplies": [],
+      "startingBalance": 999999,
+      "playerJoinAllowance": 9999,
+      "playerTaxRate": 0,
+      "regularIncome": 0,
+      "excessFundsDistributePercent": 0,
+      "killReward": 1,
+      "airSkillMultiplier": 1,
+      "surfaceSkillMultiplier": 1,
+      "startingWarheads": 0,
+      "reserveWarheads": 0,
+      "reserveAirframes": 0,
+      "extraReservesPerPlayer": 0,
+      "AIAircraftLimit": 0,
+      "reduceAIPerFriendlyPlayer": 0,
+      "addAIPerEnemyPlayer": 0,
+      "restrictions": {
+        "aircraft": [],
+        "weapons": []
+      },
+      "cameraStartPosition": {
+        "IsOverride": false,
+        "Value": {
+          "Position": {
+            "x": -25000,
+            "y": 1500,
+            "z": -25000
+          },
+          "Rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "w": 1
+          }
+        }
+      }
+    },
+    {
+      "factionName": "Estranian",
+      "preventJoin": true,
+      "preventDonation": true,
+      "supplies": [],
+      "startingBalance": 999999,
+      "playerJoinAllowance": 9999,
+      "playerTaxRate": 0,
+      "regularIncome": 0,
+      "excessFundsDistributePercent": 0,
+      "killReward": 1,
+      "airSkillMultiplier": 1,
+      "surfaceSkillMultiplier": 1,
+      "startingWarheads": 0,
+      "reserveWarheads": 0,
+      "reserveAirframes": 0,
+      "extraReservesPerPlayer": 0,
+      "AIAircraftLimit": 0,
+      "reduceAIPerFriendlyPlayer": 0,
+      "addAIPerEnemyPlayer": 0,
+      "restrictions": {
+        "aircraft": [],
+        "weapons": []
+      },
+      "cameraStartPosition": {
+        "IsOverride": false,
+        "Value": {
+          "Position": {
+            "x": -25000,
+            "y": 1500,
+            "z": -25000
+          },
+          "Rotation": {
+            "x": 0,
+            "y": 0,
+            "z": 0,
+            "w": 1
+          }
+        }
+      }
+    }
+  ],
+  "objectives": [
+    {
+      "Type": "None",
+      "UniqueName": "Mission Start",
+      "Faction": "",
+      "DisplayName": "",
+      "Hidden": true,
+      "Outcomes": []
+    }
+  ],
+  "outcomes": []
+}

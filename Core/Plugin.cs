@@ -27,7 +27,7 @@ namespace BoscaliClientExperimental
             EffectsHost.AddComponent<RuntimeLifetime>().Initialize(harmony);
             Install("immersion", () => Immersion.ImmersionFeature.Install(this, harmony));
             Install("cockpit pilot body", () => EffectsHost.AddComponent<BoscaliSummer.Modules.Immersion.Runtime.CockpitPilot>().Configure(Config, Logger));
-            Install("street glow cloud fade", () => Immersion.StreetGlowCloudFade.Install(this));
+            Install("street glow cloud fade", () => Immersion.StreetGlowCloudFade.Install(this, harmony));
             // Weather is owned exclusively by the separate full Boscali weather component.
             // Do not start the older rain/ocean renderers even if their old settings remain on.
             Install("cockpit voice warnings", () => Weather.CockpitVoiceWarnings.Install(this));

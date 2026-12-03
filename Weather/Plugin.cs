@@ -13,7 +13,7 @@ using BoscaliSummer.Modules.Weather.Presentation;
 
 namespace BoscaliUnifiedWeather
 {
-    [BepInPlugin("aaron.boscali.weather-unified", "Client Effects & Weather", "0.8.7")]
+    [BepInPlugin("aaron.boscali.weather-unified", "Client Effects & Weather", "0.8.8")]
     [BepInIncompatibility("com.marci.boscalisummer")]
     [BepInIncompatibility("aaron.boscali.clouds-unified")]
     [BepInIncompatibility("aaron.boscali.unified")]

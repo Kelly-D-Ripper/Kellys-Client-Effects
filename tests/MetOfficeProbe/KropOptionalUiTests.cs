@@ -12,9 +12,14 @@ public sealed partial class MetDriver
     private void TestKropNightAudioUi(object effects, Component launcher)
     {
         object[] all = ((IEnumerable)effects.GetType().GetField("Items", F).GetValue(null)).Cast<object>().ToArray();
-        object[] additions = all.Where(x => (string)Field(x, "section") == "09 Night vision" ||
-            (string)Field(x, "section") == "09 Sound propagation").ToArray();
+        object[] additions = all.Where(x => (string)Field(x, "id") == "aaron.boscali.krop-unified" && (string)Field(x, "kind") != "NvgStyle" &&
+            ((string)Field(x, "section") == "09 Night vision" || (string)Field(x, "section") == "09 Sound propagation")).ToArray();
         Need(additions.Length == 18, "all optional NVG and sound propagation controls are listed in MFD");
+        // These checks cover the Enhanced style rows; Shader rows are covered by the style tests.
+        var kropConfig = ModuleInfos()["aaron.boscali.krop-unified"].Instance.Config;
+        var style = kropConfig[new ConfigDefinition("09 Night vision", "NVG style")];
+        object styleBefore = style.BoxedValue;
+        style.BoxedValue = Enum.Parse(style.SettingType, "Enhanced");
         Need(additions.GroupBy(x => (string)Field(x, "section") + "/" + (string)Field(x, "key")).All(g => g.Count() == 1),
             "optional NVG and sound controls are not duplicated");
         var categories = (Button[])Field(effects, "categories");
@@ -37,10 +42,10 @@ public sealed partial class MetDriver
             {
                 string section = (string)Field(item, "section"), key = (string)Field(item, "key");
                 int cat = (int)Field(item, "category");
-                Need(cat == (section == "09 Night vision" ? 2 : 5), "optional control in correct category " + key);
-                object[] siblings = all.Where(x => (int)Field(x, "category") == cat).ToArray();
+                Need(cat == (section == "09 Night vision" ? 8 : 5), "optional control in correct category " + key);
+                object[] siblings = all.Where(x => (int)Field(x, "category") == cat && (int)Field(x, "style") != 2).ToArray();
                 int ordinal = Array.IndexOf(siblings, item), targetPage = ordinal / rows.Length, row = ordinal % rows.Length;
-                categories[cat].onClick.Invoke();
+                categories[cat == 8 ? 7 : cat].onClick.Invoke();
                 for (int p = 0; p < targetPage; p++) next.onClick.Invoke();
                 Need((int)Field(effects, "page") == targetPage, "optional control reachable " + key);
                 var entry = (ConfigEntryBase)find.Invoke(null, new[] { item });
@@ -96,12 +101,12 @@ public sealed partial class MetDriver
                 }
                 finally { entry.BoxedValue = original; Call(effects, "Refresh"); }
             }
-            categories[2].onClick.Invoke(); Canvas.ForceUpdateCanvases();
+            categories[7].onClick.Invoke(); Canvas.ForceUpdateCanvases();
             CaptureOptionalKropPanel(launcher, "optional-nvg-ui.png");
             categories[5].onClick.Invoke(); Canvas.ForceUpdateCanvases();
             CaptureOptionalKropPanel(launcher, "optional-sound-delay-ui.png");
         }
-        finally { categories[0].onClick.Invoke(); Call(effects, "Refresh"); }
+        finally { style.BoxedValue = styleBefore; categories[0].onClick.Invoke(); Call(effects, "Refresh"); }
     }
 
     private void CaptureOptionalKropPanel(Component launcher, string name)

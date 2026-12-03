@@ -78,7 +78,7 @@ namespace BoscaliCockpitAudio
             heartbeat = config.Bind("Cockpit Audio", "Heartbeat", true, "Pilot heartbeat under load. Requires PilotBreathing.");
             recoveryGasps = config.Bind("Cockpit Audio", "Recovery gasps", true, "Wake-up breath after regaining consciousness. Requires PilotBreathing.");
             structuralCreaks = config.Bind("Cockpit Audio", "Structural creaks", true, "Airframe stress creaking. Requires AirframeCreaks.");
-            harnessStrain = config.Bind("Cockpit Audio", "Harness strain", true, "Harness creaks as G load changes. Requires AirframeCreaks.");
+            harnessStrain = config.Bind("Cockpit Audio", "Harness strain", false, "Soft harness creaks during large G changes (off by default). Requires AirframeCreaks.");
             impactFoley = config.Bind("Cockpit Audio", "Impact foley", true, "Cockpit hull thuds and hit pings. Requires AirframeCreaks.");
             gearLever = config.Bind("Cockpit Audio", "Gear lever", true, "Cockpit gear-lever movement sounds. Requires ControlFoley.");
             canopyClosing = config.Bind("Cockpit Audio", "Canopy closing", true, "Canopy closing sound when starting on the ground. Requires ControlFoley.");

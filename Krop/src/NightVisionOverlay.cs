@@ -150,7 +150,7 @@ namespace KropClientEffects
         private static readonly System.Reflection.MethodInfo Blocked = AccessTools.Method(typeof(NightVision), "BlockToggle");
         private static bool Prefix()
         {
-            if (allow || !Settings.Active || !NightVisionEffects.Transition.Value || NightVision.i == null || Selected == null || Blocked == null) return true;
+            if (allow || NightVisionStyle.ShaderActive || !Settings.Active || !NightVisionEffects.Transition.Value || NightVision.i == null || Selected == null || Blocked == null) return true;
             if ((bool)Blocked.Invoke(NightVision.i, null)) return true;
             if (NightVisionOverlay.Busy) return false;
             var native = NightVision.i;

@@ -288,13 +288,15 @@ namespace BoscaliSummer.Modules.Weather.Presentation
             if(settings==null || weather==null) return;
             installer.Tick();
             if(installer.Screen==null || !installer.Screen.isActive) return;
+            // The MFD is only shown on the expanded map; a selected page stays "active" while it is closed.
+            if(!DynamicMap.mapMaximized) return;
             if(Time.unscaledTime<nextRefresh) return;
             nextRefresh=Time.unscaledTime+.25f;palette.Refresh(); if(showEffects)effects?.Refresh();else Refresh();
         }
         private void LateUpdate()
         {
             // Native MFD layout can move the page after Update when the map opens or resizes.
-            if(installer.Screen!=null && installer.Screen.isActive)
+            if(installer.Screen!=null && installer.Screen.isActive && DynamicMap.mapMaximized)
             {
                 float available=AvLay.ResolveHeight(page!=null?page.parent as RectTransform:null,AvTokens.PanelHeight,AvTokens.PanelHeightMax);
                 if(Mathf.Abs(available-layoutHeight)>1f)Reflow(available);

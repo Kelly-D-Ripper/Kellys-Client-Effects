@@ -17,7 +17,8 @@ namespace BoscaliSummer.Modules.Immersion.Audio
         private static readonly string[] Creaks = { "harness-creak-0", "harness-creak-1", "harness-creak-2" };
         private readonly System.Random rng = new System.Random(7331);
         private AudioSource source, harness;
-        private bool harnessOn = true, impactOn = true;
+        private bool harnessOn = false, impactOn = true;
+        internal const float HarnessCutoffHz = 1100f;
         private StrainCreak strain;
         private float pingAt, thudAt;
         private bool routed;
@@ -30,8 +31,15 @@ namespace BoscaliSummer.Modules.Immersion.Audio
             source.loop = false;
             source.playOnAwake = false;
             source.spatialBlend = 0f;
-            harness = host.AddComponent<AudioSource>();
+            // The recorded creaks are broadband; on their own voice, a low-pass keeps a dull strap
+            // creak instead of an afterburner-like crackle. A filter affects every source on its object.
+            var strap = new GameObject("Boscali harness creak");
+            strap.transform.SetParent(host.transform, false);
+            harness = strap.AddComponent<AudioSource>();
             harness.loop = false; harness.playOnAwake = false; harness.spatialBlend = 0f;
+            var muffle = strap.AddComponent<AudioLowPassFilter>();
+            muffle.cutoffFrequency = HarnessCutoffHz;
+            muffle.lowpassResonanceQ = 1f;
         }
 
         internal void SetFeatures(bool harnessEnabled, bool impactEnabled)
@@ -59,7 +67,7 @@ namespace BoscaliSummer.Modules.Immersion.Audio
         internal void Tick(float loadG, float dt, bool enabled)
         {
             if (strain.Step(loadG, dt) && enabled && harnessOn)
-                Play(Creaks[rng.Next(Creaks.Length)], Mathf.Lerp(.25f, .55f, (loadG - 3f) / 5f), harness);
+                Play(Creaks[rng.Next(Creaks.Length)], Mathf.Lerp(.18f, .35f, (loadG - 4f) / 5f), harness);
         }
 
         internal void PageFlip() => Play("page-flip", .5f);
@@ -70,7 +78,7 @@ namespace BoscaliSummer.Modules.Immersion.Audio
         internal void Release()
         {
             if (source != null) Object.Destroy(source);
-            if (harness != null) Object.Destroy(harness);
+            if (harness != null) Object.Destroy(harness.gameObject);
             source = harness = null;
             routed = false;
         }

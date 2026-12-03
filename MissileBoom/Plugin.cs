@@ -101,9 +101,12 @@ namespace Boscali.ExperimentalMissileBoom
                 if (tracked.Count < MaxTracked)
                 {
                     // Periodic discovery avoids detouring missile or sonic-boom game methods.
-                    foreach (Missile missile in UnityEngine.Object.FindObjectsOfType<Missile>())
+                    // Missiles are registered units; avoid a scene-wide object search twice a second.
+                    var units = UnitRegistry.allUnits;
+                    for (int i = 0; i < units.Count; i++)
                     {
                         if (tracked.Count >= MaxTracked) break;
+                        if (!(units[i] is Missile missile)) continue;
                         if (missile != null && missile.rb != null && missile.rb.velocity.sqrMagnitude > 40000f && Vector3.SqrMagnitude(missile.transform.position - listener) < MaxDistance * MaxDistance && !tracked.ContainsKey(missile))
                             tracked.Add(missile, new State());
                     }

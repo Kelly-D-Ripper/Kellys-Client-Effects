@@ -12,10 +12,18 @@ namespace BoscaliSummer.Modules.Weather.Visuals
         internal readonly int Submesh;
         internal readonly int Score;
         internal readonly LODGroup Lod;
+        internal readonly Vector3 Centre;
+        internal readonly float Diameter;
         internal CanopySurface(MeshRenderer renderer, Mesh mesh, int submesh, int score)
         {
             Renderer = renderer; Mesh = mesh; Submesh = submesh; Score = score;
             Lod = renderer.GetComponentInParent<LODGroup>();
+            // Submesh bounds come from mesh metadata; no vertex read.
+            Bounds local = submesh < mesh.subMeshCount ? mesh.GetSubMesh(submesh).bounds : mesh.bounds;
+            if (local.size.sqrMagnitude <= 0f) local = mesh.bounds;
+            Matrix4x4 world = renderer.localToWorldMatrix;
+            Centre = world.MultiplyPoint3x4(local.center);
+            Diameter = world.MultiplyVector(local.size).magnitude;
         }
     }
 
@@ -114,11 +122,22 @@ namespace BoscaliSummer.Modules.Weather.Visuals
                 for (int i = 0; i < surfaces.Count; i++)
                     if (surfaces[i].Renderer == renderer && surfaces[i].Submesh == slot) { duplicate = true; break; }
                 if (duplicate) continue;
+                // Outer canopy and inner shell: two rain layers on one pane doubled the beads'
+                // opacity. Keep the better-scored surface (normally the exterior).
+                var candidate = new CanopySurface(renderer, mesh, slot, score);
+                int shell = -1;
+                for (int i = 0; i < surfaces.Count; i++)
+                    if (CanopyScoring.SamePane(Vector3.Distance(surfaces[i].Centre, candidate.Centre), surfaces[i].Diameter, candidate.Diameter)) { shell = i; break; }
+                if (shell >= 0)
+                {
+                    if (surfaces[shell].Score >= score) continue;
+                    surfaces.RemoveAt(shell);
+                }
                 int at = 0;
                 while (at < surfaces.Count && surfaces[at].Score >= score) at++;
                 if (at >= MaxSurfaces) continue;
                 if (surfaces.Count == MaxSurfaces) surfaces.RemoveAt(MaxSurfaces - 1);
-                surfaces.Insert(at, new CanopySurface(renderer, mesh, slot, score));
+                surfaces.Insert(at, candidate);
             }
         }
 
