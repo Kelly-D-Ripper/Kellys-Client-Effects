@@ -36,10 +36,23 @@ namespace BoscaliUnifiedWeather
     {
         internal static BepInEx.Configuration.ConfigEntry<bool> SimpleNames;
         private void OnDestroy() { UnifiedEffects.ConfigurationManagerBridge.Shutdown(); }
+
+        // With BepInEx's default HideManagerGameObject = false the game later destroys the plugin
+        // host object, taking this owner with it. Hiding the host does what that loader setting
+        // does, without editing BepInEx.cfg; it replaces the former separate startup patcher.
+        private void ProtectHost()
+        {
+            const HideFlags protection = HideFlags.HideAndDontSave;
+            if ((gameObject.hideFlags & protection) == protection) return;
+            gameObject.hideFlags |= protection;
+            DontDestroyOnLoad(gameObject);
+            Logger.LogInfo("Plugin host protected.");
+        }
         private void Awake()
         {
             BoscaliSummer.Plugin.Logger = Logger;
             if (Application.isBatchMode || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || GameManager.IsHeadless) return;
+            ProtectHost();
             UnifiedEffects.ModuleLoader.Initialize(Logger);
             UnifiedEffects.ConfigurationManagerBridge.Initialize(Logger);
             GameAccess.Initialise();

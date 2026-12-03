@@ -1,4 +1,4 @@
-param([string]$GameDir='C:\Program Files (x86)\Steam\steamapps\common\Nuclear Option', [switch]$LaunchOnly, [switch]$IncludeNoAtmo, [switch]$IncludeShaderNV, [switch]$IncludeLegacyNoAtmo, [switch]$IncludeDoorman, [switch]$IncludeConfigManager, [switch]$IncludeOtherMfdMods, [switch]$OmitStartup, [switch]$DisableUnifiedOnBoot, [ValidateRange(800,3840)][int]$Width=1920, [ValidateRange(600,2160)][int]$Height=1080)
+param([string]$GameDir='C:\Program Files (x86)\Steam\steamapps\common\Nuclear Option', [switch]$LaunchOnly, [switch]$IncludeNoAtmo, [switch]$IncludeShaderNV, [switch]$IncludeLegacyNoAtmo, [switch]$IncludeDoorman, [switch]$IncludeConfigManager, [switch]$IncludeOtherMfdMods, [switch]$IncludeLegacyStartup, [switch]$DisableUnifiedOnBoot, [ValidateRange(800,3840)][int]$Width=1920, [ValidateRange(600,2160)][int]$Height=1080)
 $ErrorActionPreference='Stop'
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $candidate=Split-Path -Parent $PSScriptRoot
@@ -45,7 +45,7 @@ foreach($part in $parts) {
     $hashes['plugins/'+$part[1]]=Hash $part[0]
     if((Hash $destination) -ne $hashes['plugins/'+$part[1]]) { throw 'Candidate staging hash mismatch.' }
 }
-if(!$OmitStartup) {
+if($IncludeLegacyStartup) {
     $startup=Join-Path $candidate 'Startup\bin\Release\net472\UnifiedEffectsStartup.dll'
     $destination=Join-Path $bep 'patchers\UnifiedEffectsStartup.dll'
     New-Item -ItemType Directory -Force -Path (Split-Path -Parent $destination) | Out-Null

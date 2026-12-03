@@ -15,11 +15,10 @@ ROOT = Path(__file__).resolve().parent
 VERSION = "0.8.8"
 BASELINE = ROOT.parent / "SinglePluginCandidate/dist/KellysClientEffects-v0.8.3-CLIENT.zip"
 BASELINE_SHA = "CAA9E4AA43AEBEBBD9010651F9DA9919E1CB35948A3B50B71CEDFD3BE151BB02"
-STARTUP_SHA = "35CC24B43BA7B8837052958E0DA01C3483ABDB44C743C9A723FA57DA0C8DB79A"
 ARCHIVE_NAME = f"KellysClientEffects-v{VERSION}-CLIENT.zip"
 NOTICES_NAME = "THIRD-PARTY-NOTICES.md"
 MAIN_NAME = "BepInEx/plugins/UnifiedEffects/UnifiedEffects.dll"
-STARTUP_NAME = "BepInEx/patchers/UnifiedEffectsStartup.dll"
+STARTUP_KEY = "patchers/UnifiedEffectsStartup.dll"  # retired: the main plugin protects its own host
 SOURCE_URL = "https://github.com/Kelly-D-Ripper/Kellys-Client-Effects"
 
 
@@ -50,6 +49,7 @@ def verify_run(directory: Path, payload: dict[str, bytes]) -> dict:
     require(protected.get("playerFilesUnchanged") is True, f"Player files not verified: {directory}")
     require(not protected.get("changedPlayerFiles", []), f"Changed player files recorded: {directory}")
     recorded = launch.get("componentSha256", {})
+    require(STARTUP_KEY not in recorded, f"Evidence ran with the retired startup helper: {directory}")
     for name, expected in payload.items():
         key = name.removeprefix("BepInEx/")
         require(str(recorded.get(key, "")).upper() == sha(expected), f"Launch used different {key}: {directory}")
@@ -123,7 +123,7 @@ def zip_bytes(payload: dict[str, bytes]) -> bytes:
     sealed = buffer.getvalue()
     with zipfile.ZipFile(io.BytesIO(sealed)) as archive:
         require(archive.testzip() is None, "ZIP CRC validation failed")
-        require(set(archive.namelist()) == {MAIN_NAME, STARTUP_NAME, NOTICES_NAME}, "Unexpected archive contents")
+        require(set(archive.namelist()) == {MAIN_NAME, NOTICES_NAME}, "Unexpected archive contents")
         for name, data in payload.items():
             require(archive.read(name) == data, f"ZIP extraction differs: {name}")
     return sealed
@@ -152,9 +152,7 @@ def main() -> None:
     baseline_bytes = BASELINE.read_bytes()
     require(sha(baseline_bytes) == BASELINE_SHA, "Pinned public 0.8.3 ZIP hash mismatch")
     main_path = ROOT / "Weather/bin/Release/netstandard2.1/BoscaliUnifiedWeather.dll"
-    startup_path = ROOT / "Startup/bin/Release/net472/UnifiedEffectsStartup.dll"
-    payload = {MAIN_NAME: main_path.read_bytes(), STARTUP_NAME: startup_path.read_bytes()}
-    require(sha(payload[STARTUP_NAME]) == STARTUP_SHA, "Startup helper changed unexpectedly")
+    payload = {MAIN_NAME: main_path.read_bytes()}
     directories = sorted({p.resolve(strict=True) for p in args.evidence}, key=str)
     require(len(directories) == len(args.evidence), "Duplicate evidence directories")
     runs = [verify_run(p, payload) for p in directories]

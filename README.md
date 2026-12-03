@@ -19,8 +19,8 @@ Testers complained. I listened. Mostly.
 
 **[BepInEx 5.4.23.6](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.6) (Windows x64, Mono) is required and not included.**
 
-1. Close the game and delete the old `BepInEx/plugins/UnifiedEffects` folder. Keep your config files.
-2. Extract **KellysClientEffects-v0.8.8-CLIENT.zip** beside `NuclearOption.exe`, merging the `BepInEx` folder. Both `UnifiedEffects.dll` and `patchers/UnifiedEffectsStartup.dll` are needed.
+1. Close the game. Delete the old `BepInEx/plugins/UnifiedEffects` folder and `BepInEx/patchers/UnifiedEffectsStartup.dll`. Keep your config files.
+2. Extract **KellysClientEffects-v0.8.8-CLIENT.zip** beside `NuclearOption.exe`, merging the `BepInEx` folder. It's one DLL now. You're welcome.
 3. In a mission, open the map MFD and press **FX**, or press **Ctrl+F8**.
 
 Don't load standalone KROP, Boscali Summer or Better Night alongside it. They're already in here.
